@@ -5,7 +5,7 @@ const BASE = {
   "ok": true,
   "profile": "default",
   "instance_id": "11111111111111111111111111111111",
-  "backend_version": "0.5.2",
+  "backend_version": "0.5.3",
   "capabilities": [
     "readiness-v1"
   ],

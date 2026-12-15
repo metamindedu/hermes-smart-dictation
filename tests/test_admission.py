@@ -24,9 +24,9 @@ def test_soul_is_fixed_bounded_and_owner_guarded(monkeypatch, tmp_path):
         (tmp_path / 'SOUL.md').write_text('s' * 70000, encoding='utf-8')
         result = client.get('/soul?owner_profile=default&profile=default').json()
         assert result['truncated'] and len(result['soul']) == 4000
-        assert client.get('/soul?owner_profile=claire').status_code == 403
+        assert client.get('/soul?owner_profile=sample01').status_code == 403
         assert client.get('/soul?path=../../secret').status_code == 403
-        assert client.get('/soul?profile=claire').status_code == 403
+        assert client.get('/soul?profile=sample01').status_code == 403
 
 def settings():
     return {'model':'base','device':'cpu','compute_type':'int8','language':'ko',

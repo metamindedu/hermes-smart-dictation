@@ -7,7 +7,7 @@ def _loader():
     from pathlib import Path
     import sys
     path = Path(__file__).resolve().with_name('shared_loader.py')
-    key = '_smart_dictation_loader_052_' + hashlib.sha256(str(path).encode()).hexdigest()
+    key = '_smart_dictation_loader_053_' + hashlib.sha256(str(path).encode()).hexdigest()
     _imp.acquire_lock()
     try:
         if key not in sys.modules:

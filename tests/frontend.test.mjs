@@ -60,7 +60,7 @@ test('fresh defaults are neutral and preserve existing custom text', () => {
 test('route selection rejects remote, mismatched owner and ambiguous matches', () => {
   assert.throws(() => pickRoute([{ ...route, mode: 'remote' }], target()))
   assert.throws(() => pickRoute([route, route], target()))
-  assert.throws(() => pickRoute([route], { ...target(), owner: { connectionId: 'local', profile: 'claire' } }))
+  assert.throws(() => pickRoute([route], { ...target(), owner: { connectionId: 'local', profile: 'sample01' } }))
   assert.throws(() => pickRoute([route], { ...target(), activeConnectionId: 'elsewhere' }))
 })
 test('all optional contexts OFF means no context read and no context leakage', async () => {

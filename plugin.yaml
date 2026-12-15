@@ -1,6 +1,6 @@
 name: smart-dictation
-version: 0.5.2
-requires_hermes: ">=0.23.0"
+version: 0.5.3
+requires_hermes: ">=1.0.4"
 description: Native local dictation with optional tool-free correction and advanced contextual review
 provides_transcription_providers:
   - smart_dictation
@@ -10,5 +10,5 @@ provides_middleware: []
 requires_env: []
 python_dependencies:
   - "faster-whisper==1.2.1; (platform_machine != 'ARM64' or sys_platform != 'win32') and (platform_machine != 'x86_64' or platform_system != 'Darwin') and sys_platform != 'android'"
-  - "av==18.1.0; (platform_machine != 'ARM64' or sys_platform != 'win32') and (platform_machine != 'x86_64' or platform_system != 'Darwin') and sys_platform != 'android'"
+  - "av==18.1.1; (platform_machine != 'ARM64' or sys_platform != 'win32') and (platform_machine != 'x86_64' or platform_system != 'Darwin') and sys_platform != 'android'"
   - "numpy==2.5.4; (platform_machine != 'ARM64' or sys_platform != 'win32') and (platform_machine != 'x86_64' or platform_system != 'Darwin') and sys_platform != 'android'"

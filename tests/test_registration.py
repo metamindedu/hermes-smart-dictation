@@ -33,7 +33,9 @@ def test_registration_is_one_aux_task(monkeypatch, tmp_path):
 
 
 def test_versioned_entry_exposes_the_canonical_routes_without_import_io():
-    entry = ROOT / 'dashboard' / 'api_v0_5_2.py'
+    manifest = json.loads((ROOT / 'dashboard/manifest.json').read_text())
+    assert manifest['api'] == 'api_v0_5_3.py'
+    entry = ROOT / 'dashboard' / manifest['api']
     spec = importlib.util.spec_from_file_location('smart_dictation_versioned_entry_test', entry)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -43,7 +45,22 @@ def test_versioned_entry_exposes_the_canonical_routes_without_import_io():
     paths = set(app.openapi()['paths'])
     assert {'/status', '/native-status', '/soul', '/transcribe', '/transcribe/jobs/{job_id}'} <= paths
     assert '/correction-model' not in paths
-    assert module._impl.VERSION == '0.5.2'
+    assert module._impl.VERSION == manifest['version'] == '0.5.3'
+    assert 'version: 0.5.3' in (ROOT / 'plugin.yaml').read_text().splitlines()
+
+
+def test_audio_dependency_matches_the_supported_voice_stack():
+    manifest = (ROOT / "plugin.yaml").read_text()
+    assert 'requires_hermes: ">=1.0.4"' in manifest.splitlines()
+    workflow = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+    assert '3158e0779add50282a6fa69e16e4eb2a26a9a623' in workflow
+    assert '--project ../hermes-runtime --no-sync' in workflow
+    assert 'av==18.1.1' in workflow and 'av==18.1.0' not in workflow
+    deps = [line.strip().split('"')[1] for line in manifest.splitlines()
+            if line.strip().startswith('- "')]
+    audio = {dep.split(';')[0]: dep.partition(';')[2] for dep in deps}
+    assert audio['av==18.1.1'] == audio['faster-whisper==1.2.1'] == audio['numpy==2.5.4']
+    assert 'ARM64' in audio['av==18.1.1'] and 'android' in audio['av==18.1.1']
 
 
 def test_entry_import_does_not_touch_profile_or_config(monkeypatch):

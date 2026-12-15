@@ -23,7 +23,7 @@ Make ordinary dictation use Hermes' existing microphone, recording transport and
 
 ## Boundaries
 
-- Use released Hermes 0.23.0 public APIs, including the provider registrar and host-owned `ctx.llm` facade. Never copy another plugin's private decoder/LLM imports merely because its catalog pin is admitted.
+- Use released Hermes 1.0.4 or newer and public APIs, including the provider registrar and host-owned `ctx.llm` facade. Never copy another plugin's private decoder/LLM imports merely because its catalog pin is admitted.
 - Registering, mounting, installing, discovering profiles and opening settings do not capture audio, run inference, transmit context, download weights or modify another profile.
 - Local decoding remains local. No automatic cloud STT fallback or model download. Correction uses a bounded completion, never a new agent turn. The plugin supplies no tool dispatcher, but native task/destination/recovery extensions and text-only metadata projection prevent certification of strict tool-free final requests. Preserve existing execution; do not claim that this requirement was proved. Native account, cost, override and recovery policy stays in force.
 - A selected native provider is not all-profile enrollment. Exact local targets are reviewed by the user; explicit OFF, other providers, models, accounts and unrelated settings are preserved unless the relevant change is separately authorized.

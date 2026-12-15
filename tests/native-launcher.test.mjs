@@ -97,8 +97,8 @@ test('native launcher focus ownership and explicit quick-record gestures',{skip:
   await act(async()=>{resolve(stream());await new Promise(r=>setTimeout(r,20))})
   assert.equal(tracks[1].stops,1,'late permission result after session switch is discarded')
   const count=mediaRequests
-  values.set('settings:'+JSON.stringify(['local','claire']),{startOnClick:true})
-  await act(async()=>{plugin.fixtureHost.state.focusedSessionOwner.set({connectionId:'local',profile:'claire'});plugin.fixtureHost.state.profile.set('claire')})
+  values.set('settings:'+JSON.stringify(['local','sample01']),{startOnClick:true})
+  await act(async()=>{plugin.fixtureHost.state.focusedSessionOwner.set({connectionId:'local',profile:'sample01'});plugin.fixtureHost.state.profile.set('sample01')})
   await act(async()=>{document.querySelector('[data-smart-dictation-launcher]').click();await new Promise(r=>setTimeout(r,20))})
   assert.equal(mediaRequests,count,'unsupported owner never acquires media')
   values.set('settings:'+JSON.stringify(['local','fresh-native']),{workflow:'native'})
