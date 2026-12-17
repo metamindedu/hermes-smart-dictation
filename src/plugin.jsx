@@ -7,7 +7,7 @@ import { locales } from './locales.mjs'
 import { ModelSettings } from './model-settings.jsx'
 import { OwnerBackend } from './backend.mjs'
 import * as CloudSDK from '@hermes/plugin-sdk'
-import { CloudSlot } from './cloud-ui.jsx'
+import { CloudSlot, CloudAction } from './cloud-ui.jsx'
 import { nonLocal } from './cloud.mjs'
 import { SetupGuide } from './setup-guide.jsx'
 import { NativeStatus } from './native-ui.jsx'
@@ -266,6 +266,8 @@ export default {
     if (typeof COMPOSER_AREAS.top === 'string' && typeof CloudSDK.useComposerSession === 'function' &&
         typeof CloudSDK.useGatewayActivationEpoch === 'function' && typeof CloudSDK.gatewayActivationEpoch === 'function' &&
         host.state.gateway && host.getGateway && host.connections) {
+      runtime.cloudSlots = atom([])
+      ctx.register({id:'cloud-action',area:COMPOSER_AREAS.actions,order:35,render:()=>jsx(CloudAction,{runtime})})
       ctx.register({id:'cloud-contextual',area:COMPOSER_AREAS.top,order:35,render:()=>jsx(CloudSlot,{runtime,capture,preferences:preferencesVersion})})
     }
     const controller = new DictationController({

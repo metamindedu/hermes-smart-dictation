@@ -16,7 +16,12 @@ test('Portal split panes: one microphone before/after proof and on rollback',{sk
     args:['--disable-background-networking','--disable-gpu','--no-first-run','--disable-extensions','--use-fake-device-for-media-stream']}
     : (await load('@sparticuz/chromium')).default
   const puppeteer=(await load('puppeteer-core')).default
-  const sdk = (await readFile('tests/sdk-fixture.mjs','utf8')).replace(/export const (COMPOSER_AREAS|ComposerSession|useComposerSession|usePortalShell)=.*$/gm,'') + `
+  const native = createRequire(path.resolve(process.env.HERMES_NATIVE_SOURCE || tools,'apps/desktop/package.json'))
+  const popover = native.resolve('@radix-ui/react-popover')
+  const sdk = (await readFile('tests/sdk-fixture.mjs','utf8')).replace(/export const (COMPOSER_AREAS|ComposerSession|useComposerSession|usePortalShell|Popover|PopoverTrigger|PopoverContent)\s*=.*$/gm,'') + `
+    import * as Radix from ${JSON.stringify(popover)}
+    export const Popover=Radix.Root, PopoverTrigger=Radix.Trigger
+    export const PopoverContent=props=>ReactSDK.createElement(Radix.Portal,null,ReactSDK.createElement(Radix.Content,props))
     export const COMPOSER_AREAS={actions:'actions',top:'top'}
     import * as ReactSDK from 'react'
     export const ComposerSession=ReactSDK.createContext(null),useComposerSession=()=>ReactSDK.useContext(ComposerSession)
@@ -47,15 +52,17 @@ test('Portal split panes: one microphone before/after proof and on rollback',{sk
         throw Error('unexpected REST')
       }}
     plugin.register(reg)
-    const pane=i=><div id={'pane'+i} data-slot="composer-root" data-portal-composer="" style={{width:300}}><div><div data-slot="composer-surface"><div data-slot="composer-fade">
+    window.selectMode=mode=>{reg.storage.get=(key,d)=>key.startsWith('settings:')?{workflow:mode==='manual'?'contextual':mode,startOnClick:mode!=='manual'}:d}
+    const pane=i=><div id={'pane'+i} data-slot="composer-root" data-portal-composer="" style={{width:320}}><div><div data-slot="composer-surface"><div data-slot="composer-fade">
       <ComposerSession.Provider value={{sessionId:'runtime-'+i,storedSessionId:'saved-'+i}}>{h(slots['cloud-contextual'])}</ComposerSession.Provider>
-      <div data-slot="portal-composer-body" className="portal-composer-body"><div data-slot="composer-tools" className="portal-composer-tools"><div className="portal-composer-actions">
-        <div data-slot="portal-composer-voice"><button type="button" className="portal-composer-mic" data-dictation="off" aria-pressed="false">Core</button></div>
-        {h(slots.launcher)}</div></div></div></div></div></div></div>
+      <div data-slot="portal-composer-body" className="portal-composer-body"><div data-slot="composer-tools" className="portal-composer-tools"><span>Model</span><div className="portal-composer-actions">
+        <div data-slot="portal-composer-voice"><button type="button" className="portal-composer-mic" data-dictation="off" aria-pressed="false" aria-label="Core">M</button><button className="portal-composer-voice-toggle">⌄</button></div>
+        <div className="portal-composer-more-slot"><button>…</button></div>
+        <div data-slot="composer-trailing-actions" className="portal-composer-trail">{h(slots['cloud-action'])}{h(slots.launcher)}<button data-send="">↑</button></div></div></div></div></div></div></div></div>
     createRoot(document.getElementById('root')).render(<div>{pane(1)}{pane(2)}</div>)
-    window.switchPane=()=>{host.state.focusedSessionId.set('runtime-2');host.state.focusedStoredSessionId.set('saved-2')}
+    window.switchPane=(i=2)=>{host.state.focusedSessionId.set('runtime-'+i);host.state.focusedStoredSessionId.set('saved-'+i)}
   `
-  const {outputFiles}=await build({stdin:{contents,resolveDir:process.cwd(),loader:'jsx'},jsxFactory:'h',bundle:true,write:false,platform:'browser',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'fake-sdk',setup(b){
+  const {outputFiles}=await build({stdin:{contents,resolveDir:process.cwd(),loader:'jsx'},jsxFactory:'h',alias:{react:path.resolve('node_modules/react'),'react-dom':path.resolve('node_modules/react-dom')},bundle:true,write:false,platform:'browser',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'fake-sdk',setup(b){
     b.onResolve({filter:/^@hermes\/plugin-sdk$/},()=>({path:'sdk',namespace:'fake'}));b.onLoad({filter:/.*/,namespace:'fake'},()=>({contents:sdk,resolveDir:path.resolve('tests')}))
   }}]})
   const browser=await puppeteer.launch({args:chromium.args,headless:'shell',executablePath:await chromium.executablePath()})
@@ -64,21 +71,67 @@ test('Portal split panes: one microphone before/after proof and on rollback',{sk
     page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(4000)
     await page.setOfflineMode(true)
     await page.setContent('<html data-shell="portal"><body><div id="root"></div></body></html>')
+    if (process.env.SD_DESKTOP_SOURCE) await page.addStyleTag({content:await readFile(path.join(process.env.SD_DESKTOP_SOURCE,'src/app/redesign/portal-composer.css'),'utf8')})
+    await page.addStyleTag({content:`
+      [data-portal-composer]{container:portal-composer / inline-size;--composer-control-size:36px}
+      [data-slot=composer-fade]{display:flex;flex-direction:column;gap:10px}
+      .portal-composer-tools{display:flex;align-items:center;justify-content:space-between}
+      .portal-composer-actions,.portal-composer-trail,[data-slot=portal-composer-voice]{display:flex;align-items:center}
+      button{min-height:28px;min-width:20px} [data-icon=sparkle]:before{content:'✧'} [data-icon=mic]:before{content:'M'}
+      [data-sd-panel]{background:white;color:black} #pane1{margin-top:300px}`})
     await page.addScriptTag({content:outputFiles[0].text})
     const check=async expected=>assert.deepEqual(await page.evaluate(()=>[1,2].map(i=>[...document.querySelectorAll('#pane'+i+' .portal-composer-mic, #pane'+i+' [data-sd-icon]')].filter(n=>n.getClientRects().length).map(n=>n.matches('button')?'core':'cloud'))),expected)
     try {
       await page.waitForSelector('#pane1 [data-sd-start]');await check([['core'],['core']])
+      for (const width of [320,768,1120]) {
+        await page.setViewport({width:width+32,height:670})
+        const bounds=await page.evaluate(width=>{
+          const pane=document.querySelector('#pane1'), box=sel=>pane.querySelector(sel).getBoundingClientRect()
+          pane.style.width=width+'px'
+          const trigger=box('[data-sd-start]'), native=box('.portal-composer-mic'), send=box('[data-send]')
+          return [pane.clientWidth,box('[data-sd-witness]').height,box('[data-slot=composer-fade]').height===box('.portal-composer-body').height,
+            trigger.right<=native.left && native.right<=send.left && send.right<=pane.getBoundingClientRect().right,
+            Math.abs(trigger.top+trigger.height/2-native.top-native.height/2)<2]
+        },width)
+        assert.deepEqual(bounds,[width,0,true,true,true])
+      }
+      assert.equal(await page.$('[data-sd-panel]'),null)
       await page.click('[data-sd-start]');await page.waitForSelector('[data-sd-record]');assert.equal(await page.evaluate(()=>calls.media),0)
       await page.click('[data-sd-record]');await page.waitForSelector('[data-sd-stop]');await page.click('[data-sd-stop]')
       await page.waitForSelector('[data-sd-cloud="verified"]');await check([['cloud'],['core']])
+      assert.equal(await page.evaluate(()=>{
+        const p=document.querySelector('#pane1'), rect=s=>p.querySelector(s).getBoundingClientRect()
+        return rect('[data-sd-start]').right<=rect('[data-sd-quick]').left && rect('[data-sd-quick]').right<=rect('[data-send]').left && rect('[data-sd-quick]').width>0
+      }),true)
       assert.deepEqual(await page.evaluate(()=>calls),{media:1,models:1,posts:1,writes:[['saved-1','draft fixed']],released:1})
+      await page.waitForSelector('[data-sd-panel]',{hidden:true})
+      await page.click('[data-sd-start]');await page.waitForSelector('[data-sd-panel]')
+      await page.keyboard.press('Escape');await page.waitForSelector('[data-sd-panel]',{hidden:true})
+      assert.equal(await page.evaluate(()=>calls.media),1)
+      await page.click('[data-sd-quick]');await page.waitForSelector('[data-sd-stop]')
+      assert.equal(await page.$('[data-sd-panel]'),null)
+      await page.click('[data-sd-stop]');await page.waitForSelector('[data-sd-cloud="verified"]')
+      await check([['cloud'],['core']])
       await page.evaluate(()=>document.querySelector('#pane1 .portal-composer-mic').setAttribute('data-dictation','on'));await check([['core'],['core']])
       await page.evaluate(()=>window.switchPane());await page.waitForSelector('#pane2 [data-sd-start]');await check([['core'],['core']])
       assert.equal(await page.evaluate(()=>document.body.innerText.includes('fixed')),false)
-      await page.click('#pane2 [data-sd-start]');await page.click('#pane2 [data-sd-record]');await page.waitForSelector('#pane2 [data-sd-stop]')
+      await page.click('#pane2 [data-sd-start]');await page.waitForSelector('[data-sd-record]');await page.click('[data-sd-record]');await page.waitForSelector('#pane2 [data-sd-stop]')
       await page.evaluate(()=>{document.querySelector('#pane2').style.visibility='hidden'})
-      await page.waitForFunction(()=>calls.released===2)
-      assert.equal(await page.evaluate(()=>calls.posts),1);assert.equal(await page.evaluate(()=>calls.models),1)
+      await page.waitForFunction(()=>calls.released===3)
+      assert.equal(await page.evaluate(()=>calls.posts),2);assert.equal(await page.evaluate(()=>calls.models),2)
+      await page.evaluate(()=>{document.querySelector('#pane2').style.visibility='visible'})
+      await page.click('#pane2 [data-sd-start]');await page.waitForSelector('[data-sd-record]');await page.click('[data-sd-record]');await page.waitForSelector('[data-sd-stop]')
+      await page.evaluate(()=>{const w=document.querySelector('#pane2 [data-sd-witness]'); w.after(w.cloneNode())})
+      await page.waitForFunction(()=>calls.released===4 && !document.querySelector('[data-sd-start]'))
+      await check([['core'],['core']]);assert.equal(await page.evaluate(()=>calls.posts),2)
+      await page.evaluate(()=>{document.querySelector('#pane2 [data-sd-witness]:last-of-type')?.remove();window.selectMode('native');window.switchPane(1)})
+      await page.waitForFunction(()=>!document.querySelector('#pane1 [data-sd-witness]') && !document.querySelector('#pane2 [data-sd-start]'))
+      assert.equal(await page.$('[data-sd-start]'),null)
+      await page.evaluate(()=>{window.selectMode('manual');window.switchPane(2)})
+      await page.waitForSelector('#pane2 [data-sd-start]');await page.click('#pane2 [data-sd-start]')
+      await page.waitForSelector('[data-sd-record]');await page.click('[data-sd-record]');await page.waitForSelector('[data-sd-stop]')
+      await page.click('[data-sd-stop]');await page.waitForFunction(()=>calls.writes.length===3)
+      await check([['core'],['core']]);assert.equal(await page.$('[data-sd-quick]'),null)
     } catch(e) { throw new Error(JSON.stringify([e.message,errors,await page.evaluate(()=>[document.body.innerText,window.calls])])) }
     assert.deepEqual(errors,[])
   } finally {await browser.close()}

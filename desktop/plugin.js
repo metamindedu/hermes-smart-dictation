@@ -1,7 +1,7 @@
 // src/plugin.jsx
-import { useEffect as useEffect8, useRef as useRef8, useState as useState8, useSyncExternalStore as useSyncExternalStore3 } from "react";
+import { useEffect as useEffect7, useRef as useRef8, useState as useState8, useSyncExternalStore as useSyncExternalStore3 } from "react";
 import { jsx as jsx9, jsxs as jsxs9 } from "react/jsx-runtime";
-import { host as host8, atom, queryClient as queryClient2, useValue as useValue8, usePluginI18n as usePluginI18n9, Button as Button9, Checkbox as Checkbox3, Input, Textarea as Textarea3, Codicon as Codicon2, Popover, PopoverTrigger, PopoverContent, COMPOSER_AREAS, PALETTE_AREA, pluginSettingsHref } from "@hermes/plugin-sdk";
+import { host as host8, atom, queryClient as queryClient2, useValue as useValue8, usePluginI18n as usePluginI18n9, Button as Button9, Checkbox as Checkbox3, Input, Textarea as Textarea3, Codicon as Codicon2, Popover as Popover2, PopoverTrigger as PopoverTrigger2, PopoverContent as PopoverContent2, COMPOSER_AREAS, PALETTE_AREA, pluginSettingsHref } from "@hermes/plugin-sdk";
 
 // src/core.mjs
 var ID = "smart-dictation";
@@ -504,8 +504,9 @@ var locales = {
     contextTitle: "Choose reference context",
     scope: (profile) => `Applies only to ${profile} on this connection. Other profiles are unchanged.`,
     unknownOwner: "unresolved profile",
+    cloudPrivacy: "Audio goes to this Cloud agent. The correction model receives the transcript and selected references. Charges may apply. Results go to this draft only.",
     cloudClose: "Dismiss",
-    cloudNotice: "Hermes Cloud: save Contextual explicitly for this profile and open a saved chat. Audio goes to this Cloud agent; only the transcript and enabled references go to the correction model (charges may apply). Start from the contextual panel. The existing microphone remains until a successful corrected draft. Nothing is sent to chat.",
+    cloudNotice: "Hermes Cloud: save Contextual explicitly for this profile and open a saved chat. Audio goes to this Cloud agent; only the transcript and enabled references go to the correction model (charges may apply). Choose the sparkle button beside the microphone, then Start. The existing microphone remains until a successful corrected draft. Nothing is sent to chat.",
     localOnly: "Select a conversation on a local connection with its matching profile. Enable the Python plugin for that profile; no other profile or account is substituted.",
     contextInstructions: "Additional correction instructions",
     contextInstructionsHelp: "Add your own preferences. Core meaning-preservation and no-translation rules remain active when this is off.",
@@ -577,8 +578,9 @@ var locales = {
     contextTitle: "\uCC38\uACE0\uD560 \uBB38\uB9E5 \uC120\uD0DD",
     scope: (profile) => `\uD604\uC7AC \uC5F0\uACB0\uC758 ${profile} \uD504\uB85C\uD544\uC5D0\uB9CC \uC801\uC6A9\uD569\uB2C8\uB2E4. \uB2E4\uB978 \uD504\uB85C\uD544 \uC124\uC815\uC740 \uBC14\uAFB8\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.`,
     unknownOwner: "\uD655\uC778\uB418\uC9C0 \uC54A\uC740 \uD504\uB85C\uD544",
+    cloudPrivacy: "\uC624\uB514\uC624\uB294 \uC774 Cloud \uC5D0\uC774\uC804\uD2B8\uB85C, \uC6D0\uBB38\uACFC \uC120\uD0DD\uD55C \uCC38\uACE0 \uD56D\uBAA9\uC740 \uAD50\uC815 \uBAA8\uB378\uB85C \uBCF4\uB0C5\uB2C8\uB2E4. \uBE44\uC6A9\uC774 \uBC1C\uC0DD\uD560 \uC218 \uC788\uC73C\uBA70 \uACB0\uACFC\uB294 \uC774 \uB300\uD654\uC758 \uCD08\uC548\uC5D0\uB9CC \uB123\uC2B5\uB2C8\uB2E4.",
     cloudClose: "\uB2EB\uAE30",
-    cloudNotice: "Hermes Cloud\uC5D0\uC11C\uB294 \uC774 \uD504\uB85C\uD544\uC5D0 \uBB38\uB9E5 \uBC1B\uC544\uC4F0\uAE30\uB97C \uC9C1\uC811 \uC120\uD0DD\uD574 \uC800\uC7A5\uD55C \uB4A4, \uC800\uC7A5\uB41C \uB300\uD654\uC758 \uBB38\uB9E5 \uD328\uB110\uC5D0\uC11C \uC2DC\uC791\uD558\uC138\uC694. \uC624\uB514\uC624\uB294 \uC774 Cloud \uC5D0\uC774\uC804\uD2B8\uB85C, \uC6D0\uBB38\uACFC \uCF20 \uCC38\uACE0 \uD56D\uBAA9\uB9CC \uBCF4\uC815 \uBAA8\uB378\uB85C \uC804\uB2EC\uB429\uB2C8\uB2E4. \uBE44\uC6A9\uC774 \uBC1C\uC0DD\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uBCF4\uC815\uBB38\uC744 \uCD08\uC548\uC5D0 \uB123\uAE30 \uC804\uAE4C\uC9C0 \uAE30\uBCF8 \uB9C8\uC774\uD06C\uB97C \uC720\uC9C0\uD558\uBA70 \uCC44\uD305\uC740 \uC804\uC1A1\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
+    cloudNotice: "Hermes Cloud\uC5D0\uC11C\uB294 \uC774 \uD504\uB85C\uD544\uC5D0 \uBB38\uB9E5 \uBC1B\uC544\uC4F0\uAE30\uB97C \uC9C1\uC811 \uC120\uD0DD\uD574 \uC800\uC7A5\uD55C \uB4A4, \uC800\uC7A5\uB41C \uB300\uD654\uC758 \uB9C8\uC774\uD06C \uC606 \uBC18\uC9DD\uC774 \uBC84\uD2BC\uC744 \uB20C\uB7EC \uB179\uC74C\uC744 \uC2DC\uC791\uD558\uC138\uC694. \uC624\uB514\uC624\uB294 \uC774 Cloud \uC5D0\uC774\uC804\uD2B8\uB85C, \uC6D0\uBB38\uACFC \uCF20 \uCC38\uACE0 \uD56D\uBAA9\uB9CC \uBCF4\uC815 \uBAA8\uB378\uB85C \uC804\uB2EC\uB429\uB2C8\uB2E4. \uBE44\uC6A9\uC774 \uBC1C\uC0DD\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uBCF4\uC815\uBB38\uC744 \uCD08\uC548\uC5D0 \uB123\uAE30 \uC804\uAE4C\uC9C0 \uAE30\uBCF8 \uB9C8\uC774\uD06C\uB97C \uC720\uC9C0\uD558\uBA70 \uCC44\uD305\uC740 \uC804\uC1A1\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
     localOnly: "\uB85C\uCEEC \uC5F0\uACB0\uC5D0\uC11C \uD604\uC7AC \uD504\uB85C\uD544\uACFC \uC77C\uCE58\uD558\uB294 \uB300\uD654\uB97C \uC120\uD0DD\uD558\uC138\uC694. \uD574\uB2F9 \uD504\uB85C\uD544\uC5D0 Python \uD50C\uB7EC\uADF8\uC778\uC774 \uD65C\uC131\uD654\uB418\uC5B4 \uC788\uC5B4\uC57C \uD558\uBA70, \uB2E4\uB978 \uD504\uB85C\uD544\uC774\uB098 \uACC4\uC815\uC73C\uB85C \uB300\uC2E0 \uC2E4\uD589\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
     contextInstructions: "\uCD94\uAC00 \uAD50\uC815 \uC9C0\uCE68",
     contextInstructionsHelp: "\uC9C1\uC811 \uC4F4 \uC120\uD638\uB97C \uB367\uBD99\uC785\uB2C8\uB2E4. \uAEBC\uB3C4 \uC758\uBBF8 \uBCF4\uC874\xB7\uBC88\uC5ED \uAE08\uC9C0 \uB4F1 \uAE30\uBCF8 \uADDC\uCE59\uC740 \uC720\uC9C0\uB429\uB2C8\uB2E4.",
@@ -1173,10 +1175,10 @@ var OwnerBackend = class {
 import * as CloudSDK from "@hermes/plugin-sdk";
 
 // src/cloud-ui.jsx
-import { useEffect as useEffect2, useLayoutEffect, useRef as useRef2, useState as useState2, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef as useRef2, useState as useState2, useSyncExternalStore } from "react";
 import { jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
 import * as SDK from "@hermes/plugin-sdk";
-import { host as host2, useValue as useValue2, usePluginI18n as usePluginI18n2, queryClient, Button as Button2, Codicon, Textarea } from "@hermes/plugin-sdk";
+import { host as host2, useValue as useValue2, usePluginI18n as usePluginI18n2, queryClient, Button as Button2, Codicon, Textarea, Popover, PopoverTrigger, PopoverContent } from "@hermes/plugin-sdk";
 
 // src/workflow.mjs
 var record = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -1503,11 +1505,18 @@ var CloudController = class extends DictationController {
 };
 
 // src/cloud-ui.jsx
-var fade = ':root[data-shell="portal"] [data-slot="composer-root"][data-portal-composer] > div > [data-slot="composer-surface"] > [data-slot="composer-fade"]';
-var idle = '> .portal-composer-body[data-slot="portal-composer-body"] > .portal-composer-tools[data-slot="composer-tools"] > .portal-composer-actions > [data-slot="portal-composer-voice"] > button.portal-composer-mic[data-dictation="off"][aria-pressed="false"]:enabled:not(:focus)';
-var button = '> [data-sd-cloud="verified"] > button[data-sd-start]:enabled';
-var rule = `${fade}:has(${button}) ${idle} { display:none !important }
-${fade}:has(${idle}) ${button} > [data-sd-icon] { display:inline-flex !important }`;
+var actions = ':root[data-shell="portal"] [data-slot="composer-root"][data-portal-composer] > div > [data-slot="composer-surface"] > [data-slot="composer-fade"] > .portal-composer-body[data-slot="portal-composer-body"] > .portal-composer-tools[data-slot="composer-tools"] > .portal-composer-actions';
+var idle = '> [data-slot="portal-composer-voice"] > button.portal-composer-mic[data-dictation="off"][aria-pressed="false"]:enabled:not(:focus)';
+var trail = '> .portal-composer-trail[data-slot="composer-trailing-actions"]';
+var dock = `${trail} > [data-sd-dock] > [data-sd-cloud]`;
+var placed = `${actions}:has(${dock} > button[data-sd-start]:enabled)`;
+var quick = `${dock}[data-sd-cloud="verified"] > button[data-sd-quick]:enabled`;
+var swap = `${actions}:has(${idle}):has(${quick})`;
+var rule = `${placed} ${trail} { display:contents !important }
+${placed} ${dock} { order:-1 }
+${swap} ${idle} { display:none !important }
+${swap} ${quick} { display:inline-flex !important; width:var(--composer-control-size,36px) !important }`;
+var iconStyle = { padding: 0, width: 28, minWidth: 28, height: 28, flexShrink: 0 };
 var row = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, minWidth: 0 };
 var btn = (label, onClick, attrs = {}) => jsx2(Button2, { type: "button", size: "sm", variant: "outline", onClick, ...attrs, children: label });
 var running = (phase) => ["preparing", "ready", "recording", "transcribing", "correcting"].includes(phase);
@@ -1522,9 +1531,50 @@ function CloudSlot({ runtime, capture: capture2, preferences }) {
   const epoch = SDK.useGatewayActivationEpoch();
   const target = capture2();
   if (status !== "open" || !saved(target) || slot?.sessionId !== target.runtimeId || slot.storedSessionId !== target.storedId || !selected(runtime.ctx.storage, target.owner)) return null;
-  return jsx2(CloudInput, { runtime, target, capture: capture2, preferences }, JSON.stringify([targetKey(target), version, epoch]));
+  return jsx2(CloudWitness, { runtime, target, capture: capture2, preferences }, JSON.stringify([targetKey(target), version, epoch]));
 }
-function CloudInput({ runtime, target, capture: capture2, preferences }) {
+var rootSelector = '[data-slot="composer-root"]';
+var paneOf = (node) => node?.isConnected && node.closest(rootSelector);
+var unique = (pane, selector, node) => {
+  const items = [...pane.querySelectorAll(selector)].filter((item) => paneOf(item) === pane);
+  return items.length === 1 && items[0] === node;
+};
+var sequence = 0;
+function CloudWitness({ runtime, target, capture: capture2, preferences }) {
+  const marker = useRef2(null);
+  useLayoutEffect(() => {
+    const slots = runtime.cloudSlots, node = marker.current, pane = paneOf(node);
+    if (!pane) return;
+    const entry = { node, pane, target, capture: capture2, preferences, id: ++sequence };
+    slots.set([...slots.get(), entry]);
+    return () => slots.set(slots.get().filter((item) => item !== entry));
+  }, [runtime]);
+  return jsx2("span", { ref: marker, hidden: true, style: { display: "none" }, "data-sd-witness": "" });
+}
+function paired(slots, entry, action) {
+  const { pane, node } = entry;
+  return slots.get().includes(entry) && paneOf(node) === pane && paneOf(action) === pane && unique(pane, "[data-sd-witness]", node) && unique(pane, "[data-sd-dock]", action);
+}
+function CloudAction({ runtime }) {
+  const slots = runtime.cloudSlots, entries = useValue2(slots);
+  const action = useRef2(null), [entry, setEntry] = useState2(null);
+  useLayoutEffect(() => {
+    const node = action.current, pane = paneOf(node);
+    if (!pane || !entries.length) {
+      setEntry(null);
+      return;
+    }
+    const sync = () => setEntry(entries.find((e) => e.pane === pane && paired(slots, e, node)) || null);
+    const observer = new MutationObserver(sync);
+    observer.observe(pane, { subtree: true, childList: true });
+    sync();
+    return () => observer.disconnect();
+  }, [entries, slots]);
+  if (!entries.length) return null;
+  return jsx2("span", { ref: action, "data-sd-dock": "", style: { display: "contents" }, children: entry && entries.includes(entry) && jsx2(CloudInput, { runtime, entry, action }, entry.id) });
+}
+function CloudInput({ runtime, entry, action }) {
+  const { target, capture: capture2, preferences } = entry;
   const t = usePluginI18n2(ID), ref = useRef2(null), live = useRef2(null);
   const [available, setAvailable] = useState2(false), [expanded, setExpanded] = useState2(false);
   const [controller, setController] = useState2(null);
@@ -1532,8 +1582,10 @@ function CloudInput({ runtime, target, capture: capture2, preferences }) {
     const { ctx, backend } = runtime;
     let active2 = true;
     const epoch = SDK.gatewayActivationEpoch(), gateway = host2.getGateway(), version = preferences.get();
-    const bound = () => active2 && epoch === SDK.gatewayActivationEpoch() && gateway && gateway === host2.getGateway() && version === preferences.get() && sameTarget(target, capture2()) && saved(capture2()) && host2.state.gateway.get() === "open";
-    const surface = () => !document.hidden && bound() && ref.current?.isConnected && !ref.current.closest('[inert],[aria-hidden="true"]') && ref.current.getClientRects().length > 0 && (ref.current.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true);
+    const anchor = action.current;
+    const bound = () => active2 && action.current === anchor && paired(runtime.cloudSlots, entry, anchor) && epoch === SDK.gatewayActivationEpoch() && gateway && gateway === host2.getGateway() && version === preferences.get() && sameTarget(target, capture2()) && saved(capture2()) && host2.state.gateway.get() === "open";
+    const nativeBusy = () => [...entry.pane.querySelectorAll('[data-slot="portal-composer-voice"] > button.portal-composer-mic')].some((n) => paneOf(n) === entry.pane && (n.disabled || n.dataset.dictation !== "off" || n.getAttribute("aria-pressed") !== "false"));
+    const surface = () => !document.hidden && !nativeBusy() && bound() && ref.current?.parentElement === anchor && ref.current.isConnected && !ref.current.closest('[inert],[aria-hidden="true"]') && ref.current.getClientRects().length > 0 && (ref.current.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true);
     const c = new CloudController({ host: host2, ctx, capture: capture2, queryClient, epoch: SDK.gatewayActivationEpoch, revision: preferences.get.bind(preferences), surface });
     live.current = c;
     setController(c);
@@ -1548,7 +1600,8 @@ function CloudInput({ runtime, target, capture: capture2, preferences }) {
       host2.state.connectionId,
       host2.state.profile,
       host2.state.gateway,
-      preferences
+      preferences,
+      runtime.cloudSlots
     ].map((atom2) => atom2.subscribe(update));
     const guard = () => {
       if (!bound()) throw new Error("owner_unavailable");
@@ -1565,7 +1618,10 @@ function CloudInput({ runtime, target, capture: capture2, preferences }) {
         if (active2) setAvailable(false);
       }
     })();
+    const binding = new MutationObserver(update);
+    binding.observe(entry.pane, { subtree: true, childList: true });
     return () => {
+      binding.disconnect();
       active2 = false;
       live.current = null;
       for (const stop of off) stop();
@@ -1587,6 +1643,8 @@ function CloudControls({ controller: c, live, root, expanded, setExpanded, targe
       c.observeOwner();
       setVisible(Boolean(c.env.surface()));
     };
+    const native = new MutationObserver(update);
+    native.observe(root.current.closest(rootSelector), { subtree: true, attributes: true, attributeFilter: ["data-dictation", "aria-pressed", "disabled"] });
     update();
     const observer = new ResizeObserver(update);
     observer.observe(root.current);
@@ -1596,13 +1654,14 @@ function CloudControls({ controller: c, live, root, expanded, setExpanded, targe
       attributes.observe(node, { attributes: true, attributeFilter: ["class", "style", "hidden", "inert", "aria-hidden"] });
     }
     return () => {
+      native.disconnect();
       observer.disconnect();
       attributes.disconnect();
       document.removeEventListener("visibilitychange", update);
     };
   }, [c]);
   const run = (fn) => {
-    if (live.current !== c || !config || !c.env.surface() || !sameTarget(target, c.env.capture())) return;
+    if (live.current !== c || c.state !== state || !config || !c.env.surface() || !sameTarget(target, c.env.capture())) return;
     try {
       Promise.resolve(fn()).catch((error) => {
         if (live.current === c) c.emit({ message: safeError(error) });
@@ -1612,41 +1671,84 @@ function CloudControls({ controller: c, live, root, expanded, setExpanded, targe
     }
   };
   const start = () => run(() => {
-    setExpanded(true);
+    if (running(c.state.phase) || c.pending || c.recorder.operation) return;
+    setExpanded(false);
     return c.recorder.start(config);
   });
-  const show = expanded || busy || ["raw", "review", "error"].includes(state.phase);
-  return jsxs2("div", { ref: root, "data-sd-cloud": verified ? "verified" : "trial", style: { ...row, fontSize: 12, paddingBlock: 4 }, children: [
-    verified && jsx2("style", { children: rule }),
-    btn(
-      [jsx2("span", { "data-sd-icon": "", style: { display: "none" }, children: jsx2(Codicon, { name: "mic", size: "1rem" }) }, "icon"), t("workflow_contextual")],
-      verified ? start : () => setExpanded(!show),
-      { "data-sd-start": "", disabled: busy, "aria-expanded": show }
-    ),
-    verified && btn(t("openPanel"), () => setExpanded(!expanded)),
-    show && jsxs2("div", { style: { display: "grid", gap: 6, width: "100%", maxHeight: "min(260px,40vh)", overflow: "auto", overflowWrap: "anywhere" }, children: [
-      jsx2("span", { children: t("cloudNotice") }),
-      jsx2("span", { role: "status", children: state.message ? t("error_" + state.message) : t("phase_" + state.phase) }),
-      jsxs2("div", { style: row, children: [
-        !busy && btn(t("start"), start, { "data-sd-record": "" }),
-        recording && btn(t("stop"), () => run(() => c.recorder.stop(false)), { "data-sd-stop": "" }),
-        busy && btn(t("cancel"), () => run(() => c.cancel())),
-        !busy && state.applied && btn(t("restore"), () => run(() => c.restore())),
-        !busy && !state.applied && state.corrected && btn(t("applyCorrected"), () => run(() => c.applyCorrected())),
-        !busy && !state.applied && state.raw && btn(t("applyRaw"), () => run(() => c.applyRaw())),
-        !busy && btn(t("cloudClose"), () => {
-          c.cancel();
-          setExpanded(false);
+  const stop = () => run(() => {
+    if (c.state.phase === "recording") c.recorder.stop(false);
+  });
+  const label = t("workflow_contextual"), panelLabel = label + " \xB7 " + t("openPanel");
+  const issue = ["raw", "review", "error"].includes(state.phase) || Boolean(state.message && state.phase === "cancelled");
+  const status = state.message ? t("error_" + state.message) : t("phase_" + state.phase);
+  const open2 = expanded && visible;
+  return jsxs2("span", {
+    ref: root,
+    "data-sd-cloud": verified ? "verified" : "trial",
+    style: { display: "inline-flex", alignItems: "center", flexShrink: 0 },
+    children: [
+      jsx2("style", { children: rule }),
+      busy && btn(recording ? t("stopShort") : "\u2026", recording ? stop : () => setExpanded(true), {
+        "data-sd-stop": recording ? "" : void 0,
+        "aria-label": recording ? t("stop") : status,
+        title: status,
+        style: { ...iconStyle, width: "auto", paddingInline: 5, color: recording ? "var(--ui-danger, currentColor)" : "inherit" }
+      }),
+      jsxs2(Popover, { open: open2, onOpenChange: setExpanded, children: [
+        jsx2(PopoverTrigger, { asChild: true, children: jsx2(Button2, {
+          type: "button",
+          variant: "ghost",
+          size: "sm",
+          "data-sd-start": "",
+          disabled: !visible,
+          title: issue ? label + " \xB7 " + status : panelLabel,
+          "aria-label": panelLabel,
+          style: { ...iconStyle, color: issue ? "var(--ui-accent)" : "var(--ui-text-secondary)" },
+          children: jsx2(Codicon, { name: issue ? "warning" : "sparkle", size: "1rem" })
+        }) }),
+        jsx2(PopoverContent, {
+          side: "top",
+          align: "end",
+          collisionPadding: 12,
+          "aria-label": label,
+          style: { width: "min(340px, calc(100vw - 24px))", maxHeight: "min(60vh, var(--radix-popover-content-available-height, 60vh))", overflowY: "auto", padding: 12 },
+          children: jsxs2("div", { "data-sd-panel": "", style: { display: "grid", gap: 8, fontSize: 12, overflowWrap: "anywhere" }, children: [
+            jsx2("strong", { children: label }),
+            jsx2("span", { children: t("cloudPrivacy") }),
+            jsx2("span", { role: "status", children: status }),
+            jsxs2("div", { style: row, children: [
+              !busy && btn(t("start"), start, { "data-sd-record": "" }),
+              recording && btn(t("stop"), stop),
+              busy && btn(t("cancel"), () => run(() => c.cancel())),
+              !busy && state.applied && btn(t("restore"), () => run(() => c.restore())),
+              !busy && !state.applied && state.corrected && btn(t("applyCorrected"), () => run(() => c.applyCorrected())),
+              !busy && !state.applied && state.raw && btn(t("applyRaw"), () => run(() => c.applyRaw())),
+              !busy && btn(t("cloudClose"), () => setExpanded(false))
+            ] }),
+            state.corrected && jsx2(Textarea, { "aria-label": t("correctedLabel"), readOnly: true, value: state.corrected, rows: 2 }),
+            state.raw && jsxs2("details", { open: !state.corrected, children: [jsx2("summary", { children: t("rawLabel") }), jsx2(Textarea, { "aria-label": t("rawLabel"), readOnly: true, value: state.raw, rows: 2 })] })
+          ] })
         })
       ] }),
-      state.corrected && jsx2(Textarea, { "aria-label": t("correctedLabel"), readOnly: true, value: state.corrected, rows: 2 }),
-      state.raw && jsxs2("details", { open: !state.corrected, children: [jsx2("summary", { children: t("rawLabel") }), jsx2(Textarea, { "aria-label": t("rawLabel"), readOnly: true, value: state.raw, rows: 2 })] })
-    ] })
-  ] });
+      verified && jsx2(Button2, {
+        "data-sd-quick": "",
+        type: "button",
+        size: "sm",
+        variant: "ghost",
+        title: label,
+        "aria-label": label,
+        style: { ...iconStyle, display: "none" },
+        onClick: (event) => {
+          if (event.currentTarget.getClientRects().length && c.state === state && c.current(c.generation) && selected(c.env.ctx.storage, target.owner)?.startOnClick) start();
+        },
+        children: jsx2("span", { "data-sd-icon": "", children: jsx2(Codicon, { name: "mic", size: "1rem" }) })
+      })
+    ]
+  });
 }
 
 // src/setup-guide.jsx
-import { useEffect as useEffect3, useId, useRef as useRef3, useState as useState3 } from "react";
+import { useEffect as useEffect2, useId, useRef as useRef3, useState as useState3 } from "react";
 import { jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
 import { host as host3, useValue as useValue3, usePluginI18n as usePluginI18n3, Button as Button3, Checkbox, Textarea as Textarea2, CopyButton } from "@hermes/plugin-sdk";
 var prose = { margin: 0, fontSize: 12, lineHeight: 1.65, color: "var(--ui-text-tertiary)", overflowWrap: "anywhere" };
@@ -1663,7 +1765,7 @@ function SetupGuide({ ctx, native = false, forceOpen = false, settingsPage = fal
   const [loading, setLoading] = useState3("");
   const [feedback, setFeedback] = useState3("");
   const [requestCorrection, setRequestCorrection] = useState3(native);
-  const sequence = useRef3(0);
+  const sequence2 = useRef3(0);
   const inflight = useRef3(false);
   const mounted = useRef3(false);
   const isOpen = view.scope === scope ? view.open : settingsPage || !hidden();
@@ -1671,14 +1773,14 @@ function SetupGuide({ ctx, native = false, forceOpen = false, settingsPage = fal
   const profiles = current ? inventory.profiles : [];
   const selected2 = current ? inventory.selected : [];
   const request = t("setupAgentRequest", selected2, native, requestCorrection);
-  useEffect3(() => {
+  useEffect2(() => {
     mounted.current = true;
     let observedScope = liveScope();
     const invalidate = () => {
       const next = liveScope();
       if (next === observedScope) return;
       observedScope = next;
-      sequence.current++;
+      sequence2.current++;
       inflight.current = false;
       if (mounted.current) {
         setLoading("");
@@ -1690,13 +1792,13 @@ function SetupGuide({ ctx, native = false, forceOpen = false, settingsPage = fal
     const disposers = [host3.state.connectionId, host3.state.profile].map((a) => a.subscribe(invalidate));
     return () => {
       mounted.current = false;
-      sequence.current++;
+      sequence2.current++;
       inflight.current = false;
       for (const dispose of disposers) dispose();
     };
   }, [ctx]);
-  useEffect3(() => {
-    sequence.current++;
+  useEffect2(() => {
+    sequence2.current++;
     inflight.current = false;
     setInventory({ scope: "", profiles: [], selected: [], loaded: false });
     setLoading("");
@@ -1704,20 +1806,20 @@ function SetupGuide({ ctx, native = false, forceOpen = false, settingsPage = fal
     setRequestCorrection(native);
     setView({ scope, open: settingsPage || !hidden() });
   }, [scope, ctx, settingsPage]);
-  useEffect3(() => {
+  useEffect2(() => {
     if (forceOpen) setView({ scope, open: true });
   }, [forceOpen, scope]);
-  useEffect3(() => {
+  useEffect2(() => {
     setFeedback("");
     setRequestCorrection(native);
   }, [native]);
   const load = async () => {
     if (!scope || liveScope() !== scope || inflight.current) return;
-    const ticket = ++sequence.current;
+    const ticket = ++sequence2.current;
     inflight.current = true;
     setLoading(scope);
     setFeedback("");
-    const valid = () => mounted.current && ticket === sequence.current && liveScope() === scope;
+    const valid = () => mounted.current && ticket === sequence2.current && liveScope() === scope;
     try {
       const names = setupProfiles(await host3.profileRoutes(), connection);
       if (!valid()) return;
@@ -1812,7 +1914,7 @@ function SetupGuide({ ctx, native = false, forceOpen = false, settingsPage = fal
 }
 
 // src/native-ui.jsx
-import { useEffect as useEffect4, useRef as useRef4, useState as useState4 } from "react";
+import { useEffect as useEffect3, useRef as useRef4, useState as useState4 } from "react";
 import { jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
 import { host as host4, useValue as useValue4, usePluginI18n as usePluginI18n4, Button as Button4 } from "@hermes/plugin-sdk";
 var prose2 = { fontSize: 12, lineHeight: 1.65, color: "var(--ui-text-tertiary)", margin: 0, overflowWrap: "anywhere" };
@@ -1831,7 +1933,7 @@ function NativeStatus({ capture: capture2, backend }) {
   const [loading, setLoading] = useState4(false);
   const [failed, setFailed] = useState4(false);
   const allowed = validLocalTarget(capture2());
-  useEffect4(() => {
+  useEffect3(() => {
     mounted.current = true;
     const liveScope2 = () => JSON.stringify([ownerKey(host4.state.focusedSessionOwner.get()), host4.state.connectionId.get(), host4.state.profile.get()]);
     let observed = liveScope2();
@@ -1855,7 +1957,7 @@ function NativeStatus({ capture: capture2, backend }) {
       for (const dispose of disposers) dispose();
     };
   }, [backend]);
-  useEffect4(() => {
+  useEffect3(() => {
     setSnapshot(null);
     setFailed(false);
     setLoading(false);
@@ -1904,7 +2006,7 @@ function NativeStatus({ capture: capture2, backend }) {
 }
 
 // src/preference-settings.jsx
-import { useEffect as useEffect5, useId as useId2, useRef as useRef5, useState as useState5 } from "react";
+import { useEffect as useEffect4, useId as useId2, useRef as useRef5, useState as useState5 } from "react";
 import { jsx as jsx5, jsxs as jsxs5 } from "react/jsx-runtime";
 import { host as host5, useValue as useValue5, usePluginI18n as usePluginI18n5, Button as Button5, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@hermes/plugin-sdk";
 var prose3 = { margin: 0, fontSize: 12, lineHeight: 1.65, color: "var(--ui-text-tertiary)", overflowWrap: "anywhere" };
@@ -1934,7 +2036,7 @@ function PreferenceModes({ ctx, capture: capture2, selection, onSelectionChange,
   const [busy, setBusy] = useState5(false), [saved2, setSaved] = useState5(false), [failed, setFailed] = useState5(false);
   const liveScope2 = () => JSON.stringify([ownerKey(capture2().owner), capture2().activeConnectionId, capture2().activeProfile]);
   const current = (token) => mounted.current && token === epoch.current && scope === liveScope2() && validLocalTarget(capture2());
-  useEffect5(() => {
+  useEffect4(() => {
     mounted.current = true;
     let observed = liveScope2();
     const invalidate = () => {
@@ -1957,7 +2059,7 @@ function PreferenceModes({ ctx, capture: capture2, selection, onSelectionChange,
       for (const dispose of disposers) dispose();
     };
   }, [ctx, capture2]);
-  useEffect5(() => {
+  useEffect4(() => {
     const value = currentState();
     baseline.current = value.commonRaw;
     dirty.current = false;
@@ -1966,7 +2068,7 @@ function PreferenceModes({ ctx, capture: capture2, selection, onSelectionChange,
     setFailed(false);
   }, [scope]);
   const commonRaw = JSON.stringify(first.commonRaw);
-  useEffect5(() => {
+  useEffect4(() => {
     if (dirty.current || pending.current) return;
     const changed = JSON.stringify(baseline.current) !== commonRaw;
     baseline.current = first.commonRaw;
@@ -2036,7 +2138,7 @@ function PreferenceModes({ ctx, capture: capture2, selection, onSelectionChange,
 }
 
 // src/profile-preparation.jsx
-import { useEffect as useEffect6, useId as useId3, useRef as useRef6, useState as useState6 } from "react";
+import { useEffect as useEffect5, useId as useId3, useRef as useRef6, useState as useState6 } from "react";
 import { jsx as jsx6, jsxs as jsxs6 } from "react/jsx-runtime";
 import { host as host6, useValue as useValue6, usePluginI18n as usePluginI18n6, Button as Button6, Checkbox as Checkbox2 } from "@hermes/plugin-sdk";
 
@@ -2686,8 +2788,8 @@ async function checkPreparation({ routes, request, selected: selected2, target, 
 // src/profile-preparation.jsx
 var scopeOf2 = (t) => JSON.stringify([ownerKey(t.owner), t.activeConnectionId, t.activeProfile]);
 var text = { margin: 0, fontSize: 12, lineHeight: 1.65, overflowWrap: "anywhere", minWidth: 0 };
-var actions = { display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 8, minWidth: 0 };
-var button2 = { whiteSpace: "normal", overflowWrap: "anywhere", height: "auto", minHeight: 30, maxWidth: "100%" };
+var actions2 = { display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 8, minWidth: 0 };
+var button = { whiteSpace: "normal", overflowWrap: "anywhere", height: "auto", minHeight: 30, maxWidth: "100%" };
 var empty = (scope) => ({ scope, names: null, chosen: [], results: {}, phase: "idle" });
 function ProfilePreparation({ capture: capture2 }) {
   const t = usePluginI18n6(ID), uid = useId3();
@@ -2699,7 +2801,7 @@ function ProfilePreparation({ capture: capture2 }) {
   const view = store.scope === scope ? store : empty(scope);
   const job = useRef6({ mounted: false, epoch: 0, busy: false });
   const busy = view.phase === "loading" || view.phase === "checking";
-  useEffect6(() => {
+  useEffect5(() => {
     const a = job.current;
     a.mounted = true;
     let observed = scopeOf2(capture2());
@@ -2756,11 +2858,11 @@ function ProfilePreparation({ capture: capture2 }) {
   return jsxs6("section", { "data-smart-dictation-profile-preparation": "", style: { display: "grid", gap: 10, minWidth: 0, padding: 12, border: "1px solid var(--ui-stroke-secondary)", borderRadius: 8 }, children: [
     jsx6("h3", { style: { margin: 0, fontSize: 15 }, children: t("profilePrepHeading") }),
     jsx6("p", { style: text, children: t("profilePrepHelp") }),
-    jsxs6("div", { style: actions, children: [
-      jsx6(Button6, { type: "button", size: "sm", variant: "outline", style: button2, disabled: !allowed || busy, onClick: () => {
+    jsxs6("div", { style: actions2, children: [
+      jsx6(Button6, { type: "button", size: "sm", variant: "outline", style: button, disabled: !allowed || busy, onClick: () => {
         void start("load");
       }, children: t(view.names ? "setupRefresh" : "profilePrepLoad") }),
-      jsx6(Button6, { type: "button", size: "sm", variant: "outline", style: button2, onClick: () => {
+      jsx6(Button6, { type: "button", size: "sm", variant: "outline", style: button, onClick: () => {
         if (job.current.mounted && scopeOf2(capture2()) === scope) host6.navigate(PLUGINS_PAGE);
       }, children: t("profilePrepManage") })
     ] }),
@@ -2773,10 +2875,10 @@ function ProfilePreparation({ capture: capture2 }) {
         ] }),
         Object.hasOwn(view.results, name) && jsx6("span", { style: { ...text, marginInlineStart: 24 }, children: t("profilePrep_" + view.results[name]) })
       ] }, name)) }),
-      jsxs6("div", { style: { ...actions, marginTop: 8 }, children: [
-        jsx6(Button6, { type: "button", size: "sm", variant: "ghost", style: button2, disabled: busy, onClick: () => select(view.names.slice()), children: t("setupSelectAll") }),
-        jsx6(Button6, { type: "button", size: "sm", variant: "ghost", style: button2, disabled: busy, onClick: () => select([]), children: t("setupClear") }),
-        jsx6(Button6, { type: "button", size: "sm", style: button2, disabled: busy || !view.chosen.length || !allowed, onClick: () => {
+      jsxs6("div", { style: { ...actions2, marginTop: 8 }, children: [
+        jsx6(Button6, { type: "button", size: "sm", variant: "ghost", style: button, disabled: busy, onClick: () => select(view.names.slice()), children: t("setupSelectAll") }),
+        jsx6(Button6, { type: "button", size: "sm", variant: "ghost", style: button, disabled: busy, onClick: () => select([]), children: t("setupClear") }),
+        jsx6(Button6, { type: "button", size: "sm", style: button, disabled: busy || !view.chosen.length || !allowed, onClick: () => {
           void start("check");
         }, children: t("profilePrepCheck", view.chosen.length) })
       ] })
@@ -2820,7 +2922,7 @@ var compactMicStyle = { width: 28, minWidth: 28, height: 28, padding: 0, flexShr
 var compactArrowStyle = { width: 20, minWidth: 20, height: 28, padding: 0, flexShrink: 0 };
 
 // src/contextual-profiles.jsx
-import { useEffect as useEffect7, useRef as useRef7, useState as useState7 } from "react";
+import { useEffect as useEffect6, useRef as useRef7, useState as useState7 } from "react";
 import { jsx as jsx8, jsxs as jsxs8 } from "react/jsx-runtime";
 import { host as host7, useValue as useValue7, usePluginI18n as usePluginI18n8, Button as Button8 } from "@hermes/plugin-sdk";
 
@@ -2864,14 +2966,14 @@ function applyContextualPlan(storage, plan, valid) {
 
 // src/contextual-profiles.jsx
 var text2 = { fontSize: 12, lineHeight: 1.65, margin: 0, color: "var(--ui-text-tertiary)", overflowWrap: "anywhere" };
-var button3 = { whiteSpace: "normal", height: "auto", minHeight: 30, maxWidth: "100%" };
+var button2 = { whiteSpace: "normal", height: "auto", minHeight: 30, maxWidth: "100%" };
 var stamp = () => JSON.stringify([host7.state.connectionId.get(), host7.state.profile.get(), ownerKey(host7.state.focusedSessionOwner.get())]);
 function ContextualProfiles({ ctx, capture: capture2, canApply, onChanged }) {
   const t = usePluginI18n8(ID), connection = useValue7(host7.state.connectionId), profile = useValue7(host7.state.profile), owner = useValue7(host7.state.focusedSessionOwner);
   const scope = JSON.stringify([connection, profile, ownerKey(owner)]), epoch = useRef7(0), mounted = useRef7(false), pending = useRef7(false);
   const [view, setView] = useState7({ scope: "", plan: [], results: [], busy: false, error: false });
   const allowed = validLocalTarget(capture2()), current = view.scope === scope, plan = current ? view.plan : [], results = current ? view.results : [];
-  useEffect7(() => {
+  useEffect6(() => {
     mounted.current = true;
     let observed = stamp();
     const invalidate = () => {
@@ -2939,11 +3041,11 @@ function ContextualProfiles({ ctx, capture: capture2, canApply, onChanged }) {
     jsxs8("div", { style: { display: "grid", gap: 8, paddingBlock: 10, minWidth: 0 }, children: [
       jsx8("p", { style: text2, children: t("contextBatchHelp") }),
       jsx8("p", { style: text2, children: t("contextBatchSource", owner?.profile || "\u2014") }),
-      jsx8(Button8, { type: "button", size: "sm", variant: "outline", style: button3, disabled: !allowed || view.busy, onClick: () => {
+      jsx8(Button8, { type: "button", size: "sm", variant: "outline", style: button2, disabled: !allowed || view.busy, onClick: () => {
         void load();
       }, children: t("contextBatchLoad") }),
       plan.length > 0 && jsx8("p", { style: text2, children: t("contextBatchTargets", plan.map((p) => p.profile).join(", ")) }),
-      plan.length > 0 && jsx8(Button8, { type: "button", size: "sm", style: button3, disabled: view.busy || !canApply(), onClick: () => {
+      plan.length > 0 && jsx8(Button8, { type: "button", size: "sm", style: button2, disabled: view.busy || !canApply(), onClick: () => {
         void apply();
       }, "data-contextual-enable-all": "", children: t("contextBatchEnable", plan.length) }),
       results.length > 0 && jsxs8("div", { role: "status", "data-contextual-batch-result": "", style: { display: "grid", gap: 4 }, children: [
@@ -3010,7 +3112,7 @@ function SettingsForm({ showSetup = true } = {}) {
   const [loadedKey, setLoadedKey] = useState8(key);
   const [saved2, setSaved] = useState8(false);
   const [saveFailed, setSaveFailed] = useState8(false);
-  useEffect8(() => {
+  useEffect7(() => {
     const state = preferenceState(app.ctx.storage, owner);
     setDraft(state.cfg);
     setSelection(state.selection);
@@ -3020,7 +3122,7 @@ function SettingsForm({ showSetup = true } = {}) {
     setSaved(false);
     setSaveFailed(false);
   }, [key]);
-  useEffect8(() => {
+  useEffect7(() => {
     if (selection === "inherit") setDraft((value) => value.workflow === stored.common.workflow ? value : { ...value, workflow: stored.common.workflow });
   }, [stored.common.workflow, selection, key]);
   const allowed = loadedKey === key && validLocalTarget(capture()) && stored.editable;
@@ -3201,9 +3303,9 @@ function LocalAction() {
   const state = useController();
   const cfg = configFor(owner);
   const contextual = cfg.workflow === "contextual" || (active(state) || state.pending) && sameTarget(app.controller.target, capture());
-  const quick = contextual && cfg.startOnClick;
-  const mainLabel = quick ? t(state.phase === "recording" ? "stop" : "start") : t("advancedTitle");
-  useEffect8(() => {
+  const quick2 = contextual && cfg.startOnClick;
+  const mainLabel = quick2 ? t(state.phase === "recording" ? "stop" : "start") : t("advancedTitle");
+  useEffect7(() => {
     if (!contextual) return;
     runtime.launchers.set(id3, ref);
     return () => {
@@ -3231,15 +3333,15 @@ function LocalAction() {
     else if (!active(live) && !live.pending) void startRecording().catch((error) => runtime.controller.emit({ message: safeError(error) }));
   };
   if (!contextual) return null;
-  return jsxs9(Popover, { open: isOpen, onOpenChange: (v) => {
+  return jsxs9(Popover2, { open: isOpen, onOpenChange: (v) => {
     if (v) showPanel();
     else if (open.get() === id3) open.set(null);
   }, children: [
     jsxs9("span", { style: { display: "inline-flex", alignItems: "center", gap: 1, flexShrink: 0 }, children: [
-      jsx9(PopoverTrigger, { asChild: true, children: jsx9(Button9, { ref, type: "button", variant: "ghost", size: "sm", title: mainLabel, "aria-label": mainLabel, "data-smart-dictation-launcher": "", "aria-busy": active(state) || state.pending || void 0, onClick: activate, style: compactMicStyle, children: jsx9(Codicon2, { name: state.phase === "recording" ? "debug-stop" : "mic", size: "1rem" }) }) }),
-      quick && jsx9(Button9, { type: "button", variant: "ghost", size: "sm", "aria-label": t("openPanel"), title: t("openPanel"), onClick: showPanel, style: compactArrowStyle, children: jsx9(Codicon2, { name: "chevron-down", size: "1rem" }) })
+      jsx9(PopoverTrigger2, { asChild: true, children: jsx9(Button9, { ref, type: "button", variant: "ghost", size: "sm", title: mainLabel, "aria-label": mainLabel, "data-smart-dictation-launcher": "", "aria-busy": active(state) || state.pending || void 0, onClick: activate, style: compactMicStyle, children: jsx9(Codicon2, { name: state.phase === "recording" ? "debug-stop" : "mic", size: "1rem" }) }) }),
+      quick2 && jsx9(Button9, { type: "button", variant: "ghost", size: "sm", "aria-label": t("openPanel"), title: t("openPanel"), onClick: showPanel, style: compactArrowStyle, children: jsx9(Codicon2, { name: "chevron-down", size: "1rem" }) })
     ] }),
-    jsx9(PopoverContent, { side: "top", align: "start", collisionPadding: 12, onCloseAutoFocus: (event) => {
+    jsx9(PopoverContent2, { side: "top", align: "start", collisionPadding: 12, onCloseAutoFocus: (event) => {
       const next = open.get();
       if (next !== null && next !== id3) event.preventDefault();
     }, "aria-label": t("title"), style: { width: "min(440px, calc(100vw - 28px))", maxHeight: "min(740px, calc(100vh - 100px), var(--radix-popover-content-available-height, 740px))", overflowY: "auto", overflowX: "hidden", padding: 16 }, children: jsx9(Panel, {}) })
@@ -3261,6 +3363,8 @@ var plugin_default = {
     const backend = new OwnerBackend(ctx, capture, queryClient2);
     runtime.backend = backend;
     if (typeof COMPOSER_AREAS.top === "string" && typeof CloudSDK.useComposerSession === "function" && typeof CloudSDK.useGatewayActivationEpoch === "function" && typeof CloudSDK.gatewayActivationEpoch === "function" && host8.state.gateway && host8.getGateway && host8.connections) {
+      runtime.cloudSlots = atom([]);
+      ctx.register({ id: "cloud-action", area: COMPOSER_AREAS.actions, order: 35, render: () => jsx9(CloudAction, { runtime }) });
       ctx.register({ id: "cloud-contextual", area: COMPOSER_AREAS.top, order: 35, render: () => jsx9(CloudSlot, { runtime, capture, preferences: preferencesVersion }) });
     }
     const controller = new DictationController({
