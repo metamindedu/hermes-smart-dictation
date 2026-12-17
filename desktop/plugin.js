@@ -504,9 +504,10 @@ var locales = {
     contextTitle: "Choose reference context",
     scope: (profile) => `Applies only to ${profile} on this connection. Other profiles are unchanged.`,
     unknownOwner: "unresolved profile",
+    cloudMenu: "Right-click or Shift+F10 for options",
     cloudPrivacy: "Audio goes to this Cloud agent. The correction model receives the transcript and selected references. Charges may apply. Results go to this draft only.",
     cloudClose: "Dismiss",
-    cloudNotice: "Hermes Cloud: save Contextual explicitly for this profile and open a saved chat. Audio goes to this Cloud agent; only the transcript and enabled references go to the correction model (charges may apply). Choose the sparkle button beside the microphone, then Start. The existing microphone remains until a successful corrected draft. Nothing is sent to chat.",
+    cloudNotice: "Hermes Cloud: save Contextual explicitly for this profile and open a saved chat. Audio goes to this Cloud agent; only the transcript and enabled references go to the correction model (charges may apply). With quick start enabled, click the contextual mic to record once ready. Right-click for review. If unavailable, use the existing mic for Native dictation. Nothing is sent to chat.",
     localOnly: "Select a conversation on a local connection with its matching profile. Enable the Python plugin for that profile; no other profile or account is substituted.",
     contextInstructions: "Additional correction instructions",
     contextInstructionsHelp: "Add your own preferences. Core meaning-preservation and no-translation rules remain active when this is off.",
@@ -578,9 +579,10 @@ var locales = {
     contextTitle: "\uCC38\uACE0\uD560 \uBB38\uB9E5 \uC120\uD0DD",
     scope: (profile) => `\uD604\uC7AC \uC5F0\uACB0\uC758 ${profile} \uD504\uB85C\uD544\uC5D0\uB9CC \uC801\uC6A9\uD569\uB2C8\uB2E4. \uB2E4\uB978 \uD504\uB85C\uD544 \uC124\uC815\uC740 \uBC14\uAFB8\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.`,
     unknownOwner: "\uD655\uC778\uB418\uC9C0 \uC54A\uC740 \uD504\uB85C\uD544",
+    cloudMenu: "\uC6B0\uD074\uB9AD \uB610\uB294 Shift+F10\uC73C\uB85C \uD328\uB110 \uC5F4\uAE30",
     cloudPrivacy: "\uC624\uB514\uC624\uB294 \uC774 Cloud \uC5D0\uC774\uC804\uD2B8\uB85C, \uC6D0\uBB38\uACFC \uC120\uD0DD\uD55C \uCC38\uACE0 \uD56D\uBAA9\uC740 \uAD50\uC815 \uBAA8\uB378\uB85C \uBCF4\uB0C5\uB2C8\uB2E4. \uBE44\uC6A9\uC774 \uBC1C\uC0DD\uD560 \uC218 \uC788\uC73C\uBA70 \uACB0\uACFC\uB294 \uC774 \uB300\uD654\uC758 \uCD08\uC548\uC5D0\uB9CC \uB123\uC2B5\uB2C8\uB2E4.",
     cloudClose: "\uB2EB\uAE30",
-    cloudNotice: "Hermes Cloud\uC5D0\uC11C\uB294 \uC774 \uD504\uB85C\uD544\uC5D0 \uBB38\uB9E5 \uBC1B\uC544\uC4F0\uAE30\uB97C \uC9C1\uC811 \uC120\uD0DD\uD574 \uC800\uC7A5\uD55C \uB4A4, \uC800\uC7A5\uB41C \uB300\uD654\uC758 \uB9C8\uC774\uD06C \uC606 \uBC18\uC9DD\uC774 \uBC84\uD2BC\uC73C\uB85C \uD328\uB110\uC744 \uC5F4\uACE0 \u2018\uB179\uC74C \uC2DC\uC791\u2019\uC744 \uB204\uB974\uC138\uC694. \uC624\uB514\uC624\uB294 \uC774 Cloud \uC5D0\uC774\uC804\uD2B8\uB85C, \uC6D0\uBB38\uACFC \uCF20 \uCC38\uACE0 \uD56D\uBAA9\uB9CC \uBCF4\uC815 \uBAA8\uB378\uB85C \uC804\uB2EC\uB429\uB2C8\uB2E4. \uBE44\uC6A9\uC774 \uBC1C\uC0DD\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uBCF4\uC815\uBB38\uC744 \uCD08\uC548\uC5D0 \uB123\uAE30 \uC804\uAE4C\uC9C0 \uAE30\uBCF8 \uB9C8\uC774\uD06C\uB97C \uC720\uC9C0\uD558\uBA70 \uCC44\uD305\uC740 \uC804\uC1A1\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
+    cloudNotice: "Hermes Cloud\uC5D0\uC11C\uB294 \uC774 \uD504\uB85C\uD544\uC5D0 \uBB38\uB9E5 \uBC1B\uC544\uC4F0\uAE30\uB97C \uC9C1\uC811 \uC120\uD0DD\uD574 \uC800\uC7A5\uD55C \uB4A4, \uC800\uC7A5\uB41C \uB300\uD654\uC5D0\uC11C \uBC14\uB85C \uB179\uC74C\uC774 \uCF1C\uC838 \uC788\uC73C\uBA74 \uC900\uBE44 \uC644\uB8CC \uD6C4 \uBB38\uB9E5 \uB9C8\uC774\uD06C\uB97C \uD55C \uBC88 \uB20C\uB7EC \uB179\uC74C\uD558\uC138\uC694. \uC6B0\uD074\uB9AD\uD558\uBA74 \uD328\uB110\uC774 \uC5F4\uB9BD\uB2C8\uB2E4. \uC624\uB514\uC624\uB294 \uC774 Cloud \uC5D0\uC774\uC804\uD2B8\uB85C, \uC6D0\uBB38\uACFC \uCF20 \uCC38\uACE0 \uD56D\uBAA9\uB9CC \uBCF4\uC815 \uBAA8\uB378\uB85C \uC804\uB2EC\uB429\uB2C8\uB2E4. \uBE44\uC6A9\uC774 \uBC1C\uC0DD\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uC900\uBE44\uB418\uC9C0 \uC54A\uC558\uAC70\uB098 \uC624\uB958\uAC00 \uBC1C\uC0DD\uD558\uBA74 \uAE30\uBCF8 \uB9C8\uC774\uD06C\uB85C \uB3CC\uC544\uAC00\uBA70 \uCC44\uD305\uC740 \uC804\uC1A1\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
     localOnly: "\uB85C\uCEEC \uC5F0\uACB0\uC5D0\uC11C \uD604\uC7AC \uD504\uB85C\uD544\uACFC \uC77C\uCE58\uD558\uB294 \uB300\uD654\uB97C \uC120\uD0DD\uD558\uC138\uC694. \uD574\uB2F9 \uD504\uB85C\uD544\uC5D0 Python \uD50C\uB7EC\uADF8\uC778\uC774 \uD65C\uC131\uD654\uB418\uC5B4 \uC788\uC5B4\uC57C \uD558\uBA70, \uB2E4\uB978 \uD504\uB85C\uD544\uC774\uB098 \uACC4\uC815\uC73C\uB85C \uB300\uC2E0 \uC2E4\uD589\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
     contextInstructions: "\uCD94\uAC00 \uAD50\uC815 \uC9C0\uCE68",
     contextInstructionsHelp: "\uC9C1\uC811 \uC4F4 \uC120\uD638\uB97C \uB367\uBD99\uC785\uB2C8\uB2E4. \uAEBC\uB3C4 \uC758\uBBF8 \uBCF4\uC874\xB7\uBC88\uC5ED \uAE08\uC9C0 \uB4F1 \uAE30\uBCF8 \uADDC\uCE59\uC740 \uC720\uC9C0\uB429\uB2C8\uB2E4.",
@@ -647,7 +649,7 @@ var locales = {
 };
 Object.assign(locales.en, {
   startOnClick: "Start recording from the toolbar",
-  startOnClickHelp: "On for new installations; a saved OFF is preserved. Click the main button to start after owner/context checks and microphone permission, and again to stop and proofread. The arrow opens the panel without recording.",
+  startOnClickHelp: "On for new installations; a saved OFF is preserved. Click the main button to start after owner/context checks and microphone permission, and again to stop and proofread. Open the panel without recording via the arrow, or right-click the Cloud mic.",
   openPanel: "Open panel without recording",
   panelUnavailable: "Open a chat to use Smart Dictation.",
   recordShort: "Record",
@@ -655,7 +657,7 @@ Object.assign(locales.en, {
 });
 Object.assign(locales.ko, {
   startOnClick: "\uBC84\uD2BC \uD074\uB9AD\uC73C\uB85C \uBC14\uB85C \uB179\uC74C \uC2DC\uC791",
-  startOnClickHelp: "\uC0C8 \uC124\uCE58\uC5D0\uC11C\uB294 \uAE30\uBCF8\uC73C\uB85C \uCF1C\uC9C0\uBA70, \uC800\uC7A5\uB41C \uAEBC\uC9D0 \uC120\uD0DD\uC740 \uC720\uC9C0\uD569\uB2C8\uB2E4. \uAE30\uBCF8 \uBC84\uD2BC\uC744 \uB204\uB974\uBA74 \uC18C\uC720\uC790\xB7\uBB38\uB9E5 \uD655\uC778\uACFC \uB9C8\uC774\uD06C \uAD8C\uD55C\uC744 \uAC70\uCCD0 \uB179\uC74C\uC744 \uC2DC\uC791\uD558\uACE0, \uB2E4\uC2DC \uB204\uB974\uBA74 \uB05D\uB0B4\uACE0 \uAD50\uC815\uD569\uB2C8\uB2E4. \uC606 \uD654\uC0B4\uD45C\uB294 \uB179\uC74C \uC5C6\uC774 \uD328\uB110\uB9CC \uC5FD\uB2C8\uB2E4.",
+  startOnClickHelp: "\uC0C8 \uC124\uCE58\uC5D0\uC11C\uB294 \uAE30\uBCF8\uC73C\uB85C \uCF1C\uC9C0\uBA70, \uC800\uC7A5\uB41C \uAEBC\uC9D0 \uC120\uD0DD\uC740 \uC720\uC9C0\uD569\uB2C8\uB2E4. \uAE30\uBCF8 \uBC84\uD2BC\uC744 \uB204\uB974\uBA74 \uC18C\uC720\uC790\xB7\uBB38\uB9E5 \uD655\uC778\uACFC \uB9C8\uC774\uD06C \uAD8C\uD55C\uC744 \uAC70\uCCD0 \uB179\uC74C\uC744 \uC2DC\uC791\uD558\uACE0, \uB2E4\uC2DC \uB204\uB974\uBA74 \uB05D\uB0B4\uACE0 \uAD50\uC815\uD569\uB2C8\uB2E4. \uC606 \uD654\uC0B4\uD45C\uB97C \uB204\uB974\uAC70\uB098 Cloud \uB9C8\uC774\uD06C\uB97C \uC6B0\uD074\uB9AD\uD558\uBA74 \uB179\uC74C \uC5C6\uC774 \uD328\uB110\uB9CC \uC5FD\uB2C8\uB2E4.",
   openPanel: "\uB179\uC74C \uC5C6\uC774 \uD328\uB110 \uC5F4\uAE30",
   panelUnavailable: "\uB300\uD654\uB97C \uC5F4\uACE0 \uC2A4\uB9C8\uD2B8 \uBC1B\uC544\uC4F0\uAE30\uB97C \uC0AC\uC6A9\uD558\uC138\uC694.",
   recordShort: "\uB179\uC74C",
@@ -1510,12 +1512,14 @@ var idle = '> [data-slot="portal-composer-voice"] > button.portal-composer-mic[d
 var trail = '> .portal-composer-trail[data-slot="composer-trailing-actions"]';
 var dock = `${trail} > [data-sd-dock] > [data-sd-cloud]`;
 var placed = `${actions}:has(${dock} > button[data-sd-start]:enabled)`;
-var quick = `${dock}[data-sd-cloud="verified"] > button[data-sd-quick]:enabled`;
+var quick = `${dock}[data-sd-cloud="ready"] > button[data-sd-quick]:enabled`;
 var swap = `${actions}:has(${idle}):has(${quick})`;
 var rule = `${placed} ${trail} { display:contents !important }
 ${placed} ${dock} { order:-1 }
 ${swap} ${idle} { display:none !important }
-${swap} ${quick} { display:inline-flex !important; width:var(--composer-control-size,36px) !important }`;
+${swap} > [data-slot="portal-composer-voice"] > .portal-composer-voice-toggle { margin-inline-start:0 !important }
+${swap} ${dock} > button[data-sd-start] { position:absolute !important; inset:0; visibility:hidden !important; pointer-events:none }
+[data-sd-cloud] > button[data-sd-quick][data-sd-stop], ${swap} ${quick} { display:inline-flex !important; width:var(--composer-control-size,36px) !important; height:var(--composer-control-size,36px) !important }`;
 var iconStyle = { padding: 0, width: 28, minWidth: 28, height: 28, flexShrink: 0 };
 var row = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, minWidth: 0 };
 var btn = (label, onClick, attrs = {}) => jsx2(Button2, { type: "button", size: "sm", variant: "outline", onClick, ...attrs, children: label });
@@ -1636,8 +1640,12 @@ function CloudControls({ controller: c, live, root, expanded, setExpanded, targe
   const [visible, setVisible] = useState2(false), panel = useRef2(null);
   const config = selected(c.env.ctx.storage, target.owner);
   const busy = running(state.phase) || state.pending, recording = state.phase === "recording";
-  const proof = state.phase === "applied" && !state.message && state.corrected && state.applied?.after === c.before + (c.before && !/\s$/.test(c.before) ? " " : "") + state.corrected && c.current(c.generation);
-  const verified = Boolean(visible && proof && config?.startOnClick);
+  const issue = ["raw", "error"].includes(state.phase) || Boolean(state.message && !["cancelled", "restored", "raw_applied"].includes(state.message));
+  const quickReady = Boolean(visible && config?.startOnClick && !issue);
+  const quickRef = useRef2(null);
+  useLayoutEffect(() => {
+    if (state.phase === "review" && !state.message && !config?.autoInsert && state.corrected) setExpanded(true);
+  }, [state.phase, state.message, state.corrected, config?.autoInsert]);
   useLayoutEffect(() => {
     const update = () => {
       c.observeOwner();
@@ -1679,9 +1687,14 @@ function CloudControls({ controller: c, live, root, expanded, setExpanded, targe
     if (c.state.phase === "recording") c.recorder.stop(false);
   });
   const label = t("workflow_contextual"), panelLabel = label + " \xB7 " + t("openPanel");
-  const issue = ["raw", "review", "error"].includes(state.phase) || Boolean(state.message && state.phase === "cancelled");
   const status = state.message ? t("error_" + state.message) : t("phase_" + state.phase);
   const open2 = expanded && visible;
+  const showPanel = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (live.current === c && c.env.surface()) setExpanded(true);
+  };
+  const quickLabel = recording ? t("stop") : busy ? status : label + " \xB7 " + t("start");
   const guardRepeat = (event) => {
     if (event.repeat && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
@@ -1691,11 +1704,11 @@ function CloudControls({ controller: c, live, root, expanded, setExpanded, targe
   return jsxs2("span", {
     ref: root,
     onKeyDownCapture: guardRepeat,
-    "data-sd-cloud": verified ? "verified" : "trial",
-    style: { display: "inline-flex", alignItems: "center", flexShrink: 0 },
+    "data-sd-cloud": quickReady ? "ready" : "manual",
+    style: { display: "inline-flex", position: "relative", alignItems: "center", flexShrink: 0 },
     children: [
       jsx2("style", { children: rule }),
-      busy && btn(recording ? t("stopShort") : "\u2026", recording ? stop : () => setExpanded(true), {
+      !quickReady && busy && btn(recording ? t("stopShort") : "\u2026", recording ? stop : () => setExpanded(true), {
         "data-sd-stop": recording ? "" : void 0,
         "aria-label": recording ? t("stop") : status,
         title: status,
@@ -1711,13 +1724,19 @@ function CloudControls({ controller: c, live, root, expanded, setExpanded, targe
           title: issue ? label + " \xB7 " + status : panelLabel,
           "aria-label": panelLabel,
           style: { ...iconStyle, color: issue ? "var(--ui-accent)" : "var(--ui-text-secondary)" },
-          children: jsx2(Codicon, { name: issue ? "warning" : "sparkle", size: "1rem" })
+          children: jsx2(Codicon, { name: issue ? "warning" : "edit", size: "1rem" })
         }) }),
         jsx2(PopoverContent, {
           side: "top",
           align: "end",
           collisionPadding: 12,
           "aria-label": label,
+          onCloseAutoFocus: (event) => {
+            if (quickRef.current?.getClientRects().length && (document.activeElement === document.body || panel.current?.contains(document.activeElement))) {
+              event.preventDefault();
+              quickRef.current.focus({ preventScroll: true });
+            }
+          },
           onOpenAutoFocus: (event) => {
             event.preventDefault();
             panel.current?.focus({ preventScroll: true });
@@ -1741,18 +1760,27 @@ function CloudControls({ controller: c, live, root, expanded, setExpanded, targe
           ] })
         })
       ] }),
-      verified && jsx2(Button2, {
+      quickReady && jsx2(Button2, {
+        ref: quickRef,
         "data-sd-quick": "",
+        "data-sd-stop": recording ? "" : void 0,
         type: "button",
         size: "sm",
         variant: "ghost",
-        title: label,
-        "aria-label": label,
+        "aria-label": quickLabel,
+        title: quickLabel + " \xB7 " + t("cloudMenu"),
         style: { ...iconStyle, display: "none" },
-        onClick: (event) => {
-          if (event.currentTarget.getClientRects().length && c.state === state && c.current(c.generation) && selected(c.env.ctx.storage, target.owner)?.startOnClick) start();
+        onContextMenu: showPanel,
+        onKeyDown: (event) => {
+          if (event.key === "ContextMenu" || event.shiftKey && event.key === "F10") showPanel(event);
         },
-        children: jsx2("span", { "data-sd-icon": "", children: jsx2(Codicon, { name: "mic", size: "1rem" }) })
+        onClick: (event) => {
+          if (!event.nativeEvent.isTrusted || !event.currentTarget.getClientRects().length || c.state !== state) return;
+          if (recording) return stop();
+          if (busy) return showPanel(event);
+          if (event.detail <= 1 && !event.isDefaultPrevented() && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && selected(c.env.ctx.storage, target.owner)?.startOnClick) start();
+        },
+        children: recording ? jsx2(Codicon, { name: "debug-stop", size: "1rem", style: { color: "var(--ui-danger, currentColor)" } }) : busy ? "\u2026" : jsx2("span", { "data-sd-icon": "", children: jsx2(Codicon, { name: "mic", size: "1rem" }) })
       })
     ]
   });

@@ -12,14 +12,16 @@ const idle = '> [data-slot="portal-composer-voice"] > button.portal-composer-mic
 const trail = '> .portal-composer-trail[data-slot="composer-trailing-actions"]'
 const dock = `${trail} > [data-sd-dock] > [data-sd-cloud]`
 const placed = `${actions}:has(${dock} > button[data-sd-start]:enabled)`
-const quick = `${dock}[data-sd-cloud="verified"] > button[data-sd-quick]:enabled`
+const quick = `${dock}[data-sd-cloud="ready"] > button[data-sd-quick]:enabled`
 const swap = `${actions}:has(${idle}):has(${quick})`
-// The shared Voice menu stays beside its mic. Keep the panel on the
-// same side of the mic before and after the first successful insertion.
+// Keep the hidden panel trigger as a positioning anchor, never a second
+// toolbar action. Unknown layouts retain Core and the manual panel.
 const rule = `${placed} ${trail} { display:contents !important }
 ${placed} ${dock} { order:-1 }
 ${swap} ${idle} { display:none !important }
-${swap} ${quick} { display:inline-flex !important; width:var(--composer-control-size,36px) !important }`
+${swap} > [data-slot="portal-composer-voice"] > .portal-composer-voice-toggle { margin-inline-start:0 !important }
+${swap} ${dock} > button[data-sd-start] { position:absolute !important; inset:0; visibility:hidden !important; pointer-events:none }
+[data-sd-cloud] > button[data-sd-quick][data-sd-stop], ${swap} ${quick} { display:inline-flex !important; width:var(--composer-control-size,36px) !important; height:var(--composer-control-size,36px) !important }`
 const iconStyle = {padding:0,width:28,minWidth:28,height:28,flexShrink:0}
 const row = {display:'flex',flexWrap:'wrap',alignItems:'center',gap:6,minWidth:0}
 const btn = (label, onClick, attrs = {}) => jsx(Button,{type:'button',size:'sm',variant:'outline',onClick,...attrs,children:label})
@@ -127,9 +129,15 @@ function CloudControls({controller:c,live,root,expanded,setExpanded,target,t}) {
   const [visible,setVisible] = useState(false), panel = useRef(null)
   const config = selected(c.env.ctx.storage,target.owner)
   const busy = running(state.phase) || state.pending, recording = state.phase === 'recording'
-  const proof = state.phase === 'applied' && !state.message && state.corrected && state.applied?.after ===
-    c.before + (c.before && !/\s$/.test(c.before) ? ' ' : '') + state.corrected && c.current(c.generation)
-  const verified = Boolean(visible && proof && config?.startOnClick)
+  // CloudInput mounts only after route and STT admission for this binding.
+  // This is presentation only: prepare() revalidates before getUserMedia.
+  const issue = ['raw','error'].includes(state.phase) ||
+    Boolean(state.message && !['cancelled','restored','raw_applied'].includes(state.message))
+  const quickReady = Boolean(visible && config?.startOnClick && !issue)
+  const quickRef = useRef(null)
+  useLayoutEffect(()=>{
+    if (state.phase==='review' && !state.message && !config?.autoInsert && state.corrected) setExpanded(true)
+  },[state.phase,state.message,state.corrected,config?.autoInsert])
   useLayoutEffect(() => {
     const update = () => { c.observeOwner(); setVisible(Boolean(c.env.surface())) }
     const native = new MutationObserver(update)
@@ -156,27 +164,36 @@ function CloudControls({controller:c,live,root,expanded,setExpanded,target,t}) {
   })
   const stop = () => run(()=>{ if (c.state.phase==='recording') c.recorder.stop(false) })
   const label = t('workflow_contextual'), panelLabel = label + ' · ' + t('openPanel')
-  const issue = ['raw','review','error'].includes(state.phase) || Boolean(state.message && state.phase==='cancelled')
   const status = state.message ? t('error_'+state.message) : t('phase_'+state.phase)
   const open = expanded && visible
+  const showPanel = event => {
+    event.preventDefault(); event.stopPropagation()
+    if (live.current===c && c.env.surface()) setExpanded(true)
+  }
+  const quickLabel = recording ? t('stop') : busy ? status : label + ' · ' + t('start')
   // A held key must never activate another control as focus moves.
   const guardRepeat = event => {
     if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault(); event.stopPropagation()
     }
   }
-  return jsxs('span', {ref:root,onKeyDownCapture:guardRepeat,'data-sd-cloud':verified?'verified':'trial',
-    style:{display:'inline-flex',alignItems:'center',flexShrink:0},children:[
+  return jsxs('span', {ref:root,onKeyDownCapture:guardRepeat,'data-sd-cloud':quickReady?'ready':'manual',
+    style:{display:'inline-flex',position:'relative',alignItems:'center',flexShrink:0},children:[
     jsx('style',{children:rule}),
-    busy && btn(recording?t('stopShort'):'…',recording?stop:()=>setExpanded(true),{
+    !quickReady && busy && btn(recording?t('stopShort'):'…',recording?stop:()=>setExpanded(true),{
       'data-sd-stop':recording?'':undefined,'aria-label':recording?t('stop'):status,title:status,
       style:{...iconStyle,width:'auto',paddingInline:5,color:recording?'var(--ui-danger, currentColor)':'inherit'}}),
     jsxs(Popover,{open,onOpenChange:setExpanded,children:[
       jsx(PopoverTrigger,{asChild:true,children:jsx(Button,{type:'button',variant:'ghost',size:'sm',
         'data-sd-start':'',disabled:!visible,title:issue?label+' · '+status:panelLabel,'aria-label':panelLabel,
         style:{...iconStyle,color:issue?'var(--ui-accent)':'var(--ui-text-secondary)'},
-        children:jsx(Codicon,{name:issue?'warning':'sparkle',size:'1rem'})})}),
+        children:jsx(Codicon,{name:issue?'warning':'edit',size:'1rem'})})}),
       jsx(PopoverContent,{side:'top',align:'end',collisionPadding:12,'aria-label':label,
+        onCloseAutoFocus:event=>{
+          if (quickRef.current?.getClientRects().length && (document.activeElement===document.body || panel.current?.contains(document.activeElement))) {
+            event.preventDefault(); quickRef.current.focus({preventScroll:true})
+          }
+        },
         onOpenAutoFocus:event=>{ event.preventDefault(); panel.current?.focus({preventScroll:true}) },
         style:{width:'min(340px, calc(100vw - 24px))',maxHeight:'min(60vh, var(--radix-popover-content-available-height, 60vh))',overflowY:'auto',padding:12},
         children:jsxs('div',{'data-sd-panel':'',ref:panel,tabIndex:-1,style:{display:'grid',gap:8,fontSize:12,overflowWrap:'anywhere'},children:[
@@ -196,11 +213,18 @@ function CloudControls({controller:c,live,root,expanded,setExpanded,target,t}) {
           state.raw && jsxs('details',{open:!state.corrected,children:[jsx('summary',{children:t('rawLabel')}),jsx(Textarea,{'aria-label':t('rawLabel'),readOnly:true,value:state.raw,rows:2})]})
         ]})})
     ]}),
-    verified && jsx(Button,{'data-sd-quick':'',type:'button',size:'sm',variant:'ghost',
-      title:label,'aria-label':label,style:{...iconStyle,display:'none'},
+    quickReady && jsx(Button,{ref:quickRef,'data-sd-quick':'','data-sd-stop':recording?'':undefined,
+      type:'button',size:'sm',variant:'ghost','aria-label':quickLabel,
+      title:quickLabel+' · '+t('cloudMenu'),style:{...iconStyle,display:'none'},
+      onContextMenu:showPanel,
+      onKeyDown:event=>{ if (event.key==='ContextMenu' || (event.shiftKey && event.key==='F10')) showPanel(event) },
       onClick:event=>{
-        if (event.currentTarget.getClientRects().length && c.state===state && c.current(c.generation) &&
+        if (!event.nativeEvent.isTrusted || !event.currentTarget.getClientRects().length || c.state!==state) return
+        if (recording) return stop()
+        if (busy) return showPanel(event)
+        if (event.detail<=1 && !event.isDefaultPrevented() && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey &&
             selected(c.env.ctx.storage,target.owner)?.startOnClick) start()
-      },children:jsx('span',{'data-sd-icon':'',children:jsx(Codicon,{name:'mic',size:'1rem'})})})
+      },children:recording ? jsx(Codicon,{name:'debug-stop',size:'1rem',style:{color:'var(--ui-danger, currentColor)'}})
+        : busy ? '…' : jsx('span',{'data-sd-icon':'',children:jsx(Codicon,{name:'mic',size:'1rem'})})})
   ]})
 }
