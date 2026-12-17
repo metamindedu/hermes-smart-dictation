@@ -1,7 +1,7 @@
 // src/plugin.jsx
-import { useEffect as useEffect7, useRef as useRef7, useState as useState7, useSyncExternalStore as useSyncExternalStore2 } from "react";
-import { jsx as jsx8, jsxs as jsxs8 } from "react/jsx-runtime";
-import { host as host7, atom, queryClient, useValue as useValue7, usePluginI18n as usePluginI18n8, Button as Button8, Checkbox as Checkbox3, Input, Textarea as Textarea2, Codicon, Popover, PopoverTrigger, PopoverContent, COMPOSER_AREAS, PALETTE_AREA, pluginSettingsHref } from "@hermes/plugin-sdk";
+import { useEffect as useEffect8, useRef as useRef8, useState as useState8, useSyncExternalStore as useSyncExternalStore3 } from "react";
+import { jsx as jsx9, jsxs as jsxs9 } from "react/jsx-runtime";
+import { host as host8, atom, queryClient as queryClient2, useValue as useValue8, usePluginI18n as usePluginI18n9, Button as Button9, Checkbox as Checkbox3, Input, Textarea as Textarea3, Codicon as Codicon2, Popover, PopoverTrigger, PopoverContent, COMPOSER_AREAS, PALETTE_AREA, pluginSettingsHref } from "@hermes/plugin-sdk";
 
 // src/core.mjs
 var ID = "smart-dictation";
@@ -74,15 +74,15 @@ function priorTurns(messages, count = 2, budget = 6e3, inFlight = false) {
     }
   }
   flush();
-  const selected = [];
+  const selected2 = [];
   let used = 0;
   for (const pair of pairs.slice(-number(count, 2, 1, 5)).reverse()) {
     const cost = pair.reduce((n, m) => n + m.content.length, 0);
     if (used + cost > budget) break;
-    selected.unshift(...pair);
+    selected2.unshift(...pair);
     used += cost;
   }
-  return selected;
+  return selected2;
 }
 function promptFor(raw, cfg, context = {}) {
   if (typeof raw !== "string" || !raw.trim() || raw.length > 16e3) throw new Error("invalid_transcript");
@@ -138,10 +138,12 @@ var DictationController = class {
     this.resultMode = "dictation";
     this.emit({ phase: "preparing", raw: "", corrected: "", message: "", applied: null, warnings: [] });
     try {
-      this.route = pickRoute(await this.d.routes(), initial);
+      const route = this.d.resolveRoute ? await this.d.resolveRoute(this.target, g) : pickRoute(await this.d.routes(), initial);
       this.assert(g);
-      this.before = await this.d.getDraft(initial.storedId || "new");
+      this.route = route;
+      const before = await this.d.getDraft(initial.storedId || "new");
       this.assert(g);
+      this.before = before;
       if (this.before === null) throw new Error("owner_unavailable");
       const status = await this.d.status(this.target);
       this.assert(g);
@@ -266,6 +268,7 @@ var DictationController = class {
     }
     const next = this.resultMode === "draft" ? text3 : this.before + (this.before && !/\s$/.test(this.before) ? " " : "") + text3;
     const ok = await this.d.setDraft(address, next);
+    this.assert(g);
     if (!ok) {
       this.emit({ phase: "review", message: "owner_unavailable" });
       return false;
@@ -501,6 +504,8 @@ var locales = {
     contextTitle: "Choose reference context",
     scope: (profile) => `Applies only to ${profile} on this connection. Other profiles are unchanged.`,
     unknownOwner: "unresolved profile",
+    cloudClose: "Dismiss",
+    cloudNotice: "Hermes Cloud: save Contextual explicitly for this profile and open a saved chat. Audio goes to this Cloud agent; only the transcript and enabled references go to the correction model (charges may apply). Start from the contextual panel. The existing microphone remains until a successful corrected draft. Nothing is sent to chat.",
     localOnly: "Select a conversation on a local connection with its matching profile. Enable the Python plugin for that profile; no other profile or account is substituted.",
     contextInstructions: "Additional correction instructions",
     contextInstructionsHelp: "Add your own preferences. Core meaning-preservation and no-translation rules remain active when this is off.",
@@ -572,6 +577,8 @@ var locales = {
     contextTitle: "\uCC38\uACE0\uD560 \uBB38\uB9E5 \uC120\uD0DD",
     scope: (profile) => `\uD604\uC7AC \uC5F0\uACB0\uC758 ${profile} \uD504\uB85C\uD544\uC5D0\uB9CC \uC801\uC6A9\uD569\uB2C8\uB2E4. \uB2E4\uB978 \uD504\uB85C\uD544 \uC124\uC815\uC740 \uBC14\uAFB8\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.`,
     unknownOwner: "\uD655\uC778\uB418\uC9C0 \uC54A\uC740 \uD504\uB85C\uD544",
+    cloudClose: "\uB2EB\uAE30",
+    cloudNotice: "Hermes Cloud\uC5D0\uC11C\uB294 \uC774 \uD504\uB85C\uD544\uC5D0 \uBB38\uB9E5 \uBC1B\uC544\uC4F0\uAE30\uB97C \uC9C1\uC811 \uC120\uD0DD\uD574 \uC800\uC7A5\uD55C \uB4A4, \uC800\uC7A5\uB41C \uB300\uD654\uC758 \uBB38\uB9E5 \uD328\uB110\uC5D0\uC11C \uC2DC\uC791\uD558\uC138\uC694. \uC624\uB514\uC624\uB294 \uC774 Cloud \uC5D0\uC774\uC804\uD2B8\uB85C, \uC6D0\uBB38\uACFC \uCF20 \uCC38\uACE0 \uD56D\uBAA9\uB9CC \uBCF4\uC815 \uBAA8\uB378\uB85C \uC804\uB2EC\uB429\uB2C8\uB2E4. \uBE44\uC6A9\uC774 \uBC1C\uC0DD\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uBCF4\uC815\uBB38\uC744 \uCD08\uC548\uC5D0 \uB123\uAE30 \uC804\uAE4C\uC9C0 \uAE30\uBCF8 \uB9C8\uC774\uD06C\uB97C \uC720\uC9C0\uD558\uBA70 \uCC44\uD305\uC740 \uC804\uC1A1\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
     localOnly: "\uB85C\uCEEC \uC5F0\uACB0\uC5D0\uC11C \uD604\uC7AC \uD504\uB85C\uD544\uACFC \uC77C\uCE58\uD558\uB294 \uB300\uD654\uB97C \uC120\uD0DD\uD558\uC138\uC694. \uD574\uB2F9 \uD504\uB85C\uD544\uC5D0 Python \uD50C\uB7EC\uADF8\uC778\uC774 \uD65C\uC131\uD654\uB418\uC5B4 \uC788\uC5B4\uC57C \uD558\uBA70, \uB2E4\uB978 \uD504\uB85C\uD544\uC774\uB098 \uACC4\uC815\uC73C\uB85C \uB300\uC2E0 \uC2E4\uD589\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
     contextInstructions: "\uCD94\uAC00 \uAD50\uC815 \uC9C0\uCE68",
     contextInstructionsHelp: "\uC9C1\uC811 \uC4F4 \uC120\uD638\uB97C \uB367\uBD99\uC785\uB2C8\uB2E4. \uAEBC\uB3C4 \uC758\uBBF8 \uBCF4\uC874\xB7\uBC88\uC5ED \uAE08\uC9C0 \uB4F1 \uAE30\uBCF8 \uADDC\uCE59\uC740 \uC720\uC9C0\uB429\uB2C8\uB2E4.",
@@ -1056,13 +1063,13 @@ function ModelSettings({ capture: capture2 }) {
 
 // src/backend.mjs
 var JOB_ID = /^[A-Za-z0-9_-]{16,128}$/;
-var PATH = /^\/(?:status|native-status|soul|transcribe(?:\/jobs\/[A-Za-z0-9_-]{16,128})?)$/;
+var PATH = /^\/(?:status|cloud-status|cloud-transcribe|native-status|soul|transcribe(?:\/jobs\/[A-Za-z0-9_-]{16,128})?)$/;
 var allowedError = (value) => ["no_speech", "recording_too_large", "busy", "transcription_timeout"].includes(value) ? value : "backend_unavailable";
 var OwnerBackend = class {
-  constructor(ctx, capture2, queryClient2, { now = () => Date.now(), pollMs = 2e3, waitMs = 18e4 } = {}) {
+  constructor(ctx, capture2, queryClient3, { now = () => Date.now(), pollMs = 2e3, waitMs = 18e4 } = {}) {
     this.ctx = ctx;
     this.capture = capture2;
-    this.queryClient = queryClient2;
+    this.queryClient = queryClient3;
     this.now = now;
     this.pollMs = pollMs;
     this.waitMs = waitMs;
@@ -1096,23 +1103,24 @@ var OwnerBackend = class {
       return result;
     });
   }
-  async transcribe(blob, target, guard, status) {
+  async transcribe(blob, target, guard, status, cloud = false) {
     guard();
     this.assert(target);
     if (!blob || !Number.isFinite(blob.size) || blob.size <= 0) throw new Error("no_speech");
     if (blob.size > Math.min(status?.max_audio_bytes || 12582912, 12582912)) throw new Error("recording_too_large");
     const asyncMode = status?.capabilities?.includes("async-transcription-v1") === true;
+    if (cloud && (!asyncMode || !Array.isArray(status?.capabilities) || !status.capabilities.includes("cloud-contextual-v1"))) throw new Error("backend_unavailable");
     if (!asyncMode && target.owner.profile !== "default") throw new Error("backend_unavailable");
     const bytes = await blob.arrayBuffer();
     guard();
     this.assert(target);
     const upload = { filename: blob.type.includes("mp4") ? "dictation.mp4" : blob.type.includes("ogg") ? "dictation.ogg" : "dictation.webm", contentType: blob.type.split(";")[0] || "audio/webm", bytes };
-    const started = await this.request(target, "/transcribe", { method: "POST", timeoutMs: asyncMode ? 2e4 : 18e4, upload }, guard);
+    const started = await this.request(target, cloud ? "/cloud-transcribe" : "/transcribe", { method: "POST", timeoutMs: asyncMode ? 2e4 : 18e4, upload }, guard);
     if (!asyncMode) {
       if (started?.job_id) throw new Error("backend_unavailable");
       return started;
     }
-    if (!started?.ok || !JOB_ID.test(started.job_id || "") || !["running", "queued", "done"].includes(started.state)) throw new Error("backend_unavailable");
+    if (started?.ok !== true || typeof started.job_id !== "string" || !JOB_ID.test(started.job_id || "") || !["running", "queued", "done"].includes(started.state)) throw new Error("backend_unavailable");
     const path = "/transcribe/jobs/" + started.job_id;
     const key = ["smart-dictation", "transcription-job", targetKey(target), started.job_id];
     const deadline = this.now() + this.waitMs;
@@ -1129,7 +1137,7 @@ var OwnerBackend = class {
           if (this.now() >= deadline) throw new Error("transcription_timeout");
           const result = await this.request(target, path, { timeoutMs: 12e3 }, guard);
           if (result.job_id !== started.job_id) throw new Error("owner_unavailable");
-          if (result.state === "done" && result.ok && typeof result.raw_transcript === "string") return result;
+          if (result.state === "done" && result.ok === true && typeof result.raw_transcript === "string") return result;
           if (result.state === "error" || result.ok === false) throw new Error(allowedError(result.error));
           if (!["queued", "running"].includes(result.state)) throw new Error("backend_unavailable");
           throw pending;
@@ -1161,263 +1169,14 @@ var OwnerBackend = class {
   }
 };
 
-// src/setup-guide.jsx
-import { useEffect as useEffect2, useId, useRef as useRef2, useState as useState2 } from "react";
-import { jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
-import { host as host2, useValue as useValue2, usePluginI18n as usePluginI18n2, Button as Button2, Checkbox, Textarea, CopyButton } from "@hermes/plugin-sdk";
-var prose = { margin: 0, fontSize: 12, lineHeight: 1.65, color: "var(--ui-text-tertiary)", overflowWrap: "anywhere" };
-var liveScope = () => setupScope(host2.state.connectionId.get(), host2.state.profile.get());
-function SetupGuide({ ctx, native = false, forceOpen = false, settingsPage = false }) {
-  const t = usePluginI18n2(ID);
-  const connection = useValue2(host2.state.connectionId);
-  const profile = useValue2(host2.state.profile);
-  const scope = setupScope(connection, profile);
-  const uid = useId();
-  const hidden = () => Boolean(scope && ctx.storage.get("setup-guide-hidden:" + scope, false) === true);
-  const [view, setView] = useState2(() => ({ scope, open: settingsPage || !hidden() }));
-  const [inventory, setInventory] = useState2({ scope: "", profiles: [], selected: [], loaded: false });
-  const [loading, setLoading] = useState2("");
-  const [feedback, setFeedback] = useState2("");
-  const [requestCorrection, setRequestCorrection] = useState2(native);
-  const sequence = useRef2(0);
-  const inflight = useRef2(false);
-  const mounted = useRef2(false);
-  const isOpen = view.scope === scope ? view.open : settingsPage || !hidden();
-  const current = inventory.scope === scope && Boolean(scope);
-  const profiles = current ? inventory.profiles : [];
-  const selected = current ? inventory.selected : [];
-  const request = t("setupAgentRequest", selected, native, requestCorrection);
-  useEffect2(() => {
-    mounted.current = true;
-    let observedScope = liveScope();
-    const invalidate = () => {
-      const next = liveScope();
-      if (next === observedScope) return;
-      observedScope = next;
-      sequence.current++;
-      inflight.current = false;
-      if (mounted.current) {
-        setLoading("");
-        setFeedback("");
-        setRequestCorrection(native);
-        setInventory({ scope: "", profiles: [], selected: [], loaded: false });
-      }
-    };
-    const disposers = [host2.state.connectionId, host2.state.profile].map((a) => a.subscribe(invalidate));
-    return () => {
-      mounted.current = false;
-      sequence.current++;
-      inflight.current = false;
-      for (const dispose of disposers) dispose();
-    };
-  }, [ctx]);
-  useEffect2(() => {
-    sequence.current++;
-    inflight.current = false;
-    setInventory({ scope: "", profiles: [], selected: [], loaded: false });
-    setLoading("");
-    setFeedback("");
-    setRequestCorrection(native);
-    setView({ scope, open: settingsPage || !hidden() });
-  }, [scope, ctx, settingsPage]);
-  useEffect2(() => {
-    if (forceOpen) setView({ scope, open: true });
-  }, [forceOpen, scope]);
-  useEffect2(() => {
-    setFeedback("");
-    setRequestCorrection(native);
-  }, [native]);
-  const load = async () => {
-    if (!scope || liveScope() !== scope || inflight.current) return;
-    const ticket = ++sequence.current;
-    inflight.current = true;
-    setLoading(scope);
-    setFeedback("");
-    const valid = () => mounted.current && ticket === sequence.current && liveScope() === scope;
-    try {
-      const names = setupProfiles(await host2.profileRoutes(), connection);
-      if (!valid()) return;
-      setInventory((previous) => ({
-        scope,
-        profiles: names,
-        loaded: true,
-        selected: previous.scope === scope && previous.loaded ? retainSetupSelection(previous.selected, names) : names.includes(profile) ? [profile] : []
-      }));
-      if (!names.length) setFeedback("setupNoProfiles");
-    } catch {
-      if (valid()) setFeedback("setupInventoryFailed");
-    } finally {
-      if (valid()) {
-        inflight.current = false;
-        setLoading("");
-      }
-    }
-  };
-  const choose = (names) => {
-    if (liveScope() !== scope) return;
-    setFeedback("");
-    setInventory((previous) => previous.scope === scope ? { ...previous, selected: retainSetupSelection(names, previous.profiles) } : previous);
-  };
-  const copy = () => {
-    if (!mounted.current || liveScope() !== scope) throw new Error("setup_scope_changed");
-    return request;
-  };
-  const hide = () => {
-    if (!scope || liveScope() !== scope) return;
-    ctx.storage.set("setup-guide-hidden:" + scope, true);
-    setView({ scope, open: false });
-  };
-  return jsxs2("section", { "data-smart-dictation-setup": "", style: { display: "grid", gap: 10, minWidth: 0, padding: 12, border: "1px solid var(--ui-stroke-secondary)", borderRadius: 8 }, children: [
-    jsx2("style", { children: ".smart-dictation-setup-controls button{white-space:normal;overflow-wrap:anywhere;max-width:100%;height:auto;min-height:30px}.smart-dictation-setup-controls{min-width:0}" }),
-    jsxs2("div", { className: "smart-dictation-setup-controls", style: { display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between" }, children: [
-      jsx2("h4", { style: { margin: 0, fontSize: 13, fontWeight: 600 }, children: t("setupHeading") }),
-      jsx2(Button2, { type: "button", size: "sm", variant: "ghost", "aria-expanded": isOpen, onClick: () => setView({ scope, open: !isOpen }), children: t(isOpen ? "setupCollapse" : "setupExpand") })
-    ] }),
-    isOpen && jsxs2("div", { style: { display: "grid", gap: 10, minWidth: 0 }, children: [
-      jsx2("p", { style: prose, children: t(native ? "setupNativeIntro" : "setupContextIntro") }),
-      jsx2("p", { style: prose, children: t("setupNoActivation") }),
-      jsxs2("ol", { style: { ...prose, paddingInlineStart: 20 }, children: [
-        jsx2("li", { children: t("setupStepProfile") }),
-        jsx2("li", { children: t("setupStepLocal") }),
-        jsx2("li", { children: t("setupStepModel") })
-      ] }),
-      jsx2("p", { style: prose, children: t("setupRequestHelp") }),
-      jsx2("div", { className: "smart-dictation-setup-controls", children: jsx2(Button2, { type: "button", size: "sm", variant: "outline", disabled: !scope || loading === scope, onClick: () => {
-        void load();
-      }, children: t(loading === scope ? "setupLoading" : current && inventory.loaded ? "setupRefresh" : "setupChoose") }) }),
-      profiles.length > 0 && jsxs2("fieldset", { style: { margin: 0, padding: 10, border: "1px solid var(--ui-stroke-secondary)", borderRadius: 6, minWidth: 0 }, children: [
-        jsx2("legend", { style: prose, children: t("setupTargets") }),
-        jsx2("div", { style: { display: "grid", gap: 8, maxHeight: 160, overflowY: "auto", minWidth: 0 }, children: profiles.map((name, index) => jsxs2("label", { htmlFor: `${uid}-${index}`, style: { display: "flex", alignItems: "flex-start", gap: 8, minWidth: 0, cursor: "pointer" }, children: [
-          jsx2(Checkbox, { id: `${uid}-${index}`, "aria-label": name, checked: selected.includes(name), style: { flexShrink: 0, marginTop: 2 }, onCheckedChange: (checked) => choose(checked === true ? [...selected, name] : selected.filter((value) => value !== name)) }),
-          jsx2("span", { style: { ...prose, minWidth: 0 }, children: name })
-        ] }, name)) }),
-        jsxs2("div", { className: "smart-dictation-setup-controls", style: { display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }, children: [
-          jsx2(Button2, { type: "button", size: "sm", variant: "ghost", onClick: () => choose(profiles), children: t("setupSelectAll") }),
-          jsx2(Button2, { type: "button", size: "sm", variant: "ghost", onClick: () => choose([]), children: t("setupClear") })
-        ] })
-      ] }),
-      jsx2("p", { style: prose, children: t("setupSelection", selected.length) }),
-      native && jsxs2("label", { htmlFor: `${uid}-correction`, style: { display: "flex", gap: 8, alignItems: "flex-start", minWidth: 0 }, children: [
-        jsx2(Checkbox, { id: `${uid}-correction`, "aria-label": t("setupCorrectionRequest"), checked: requestCorrection, onCheckedChange: (value) => {
-          setRequestCorrection(value === true);
-          setFeedback("");
-        }, style: { flexShrink: 0, marginTop: 3 } }),
-        jsxs2("span", { style: { ...prose, minWidth: 0 }, children: [jsx2("span", { style: { display: "block", fontWeight: 500 }, children: t("setupCorrectionRequest") }), jsx2("span", { style: { display: "block" }, children: t("setupCorrectionHelp") })] })
-      ] }),
-      jsx2(Textarea, { readOnly: true, "aria-label": t("setupRequestLabel"), value: request, rows: 5, style: { width: "100%", minWidth: 0, maxWidth: "100%", resize: "vertical", fontSize: 12, lineHeight: 1.6, overflowWrap: "anywhere" } }),
-      jsxs2("div", { className: "smart-dictation-setup-controls", style: { display: "flex", flexWrap: "wrap", gap: 8 }, children: [
-        jsx2(CopyButton, {
-          text: copy,
-          label: t("setupCopy"),
-          buttonSize: "sm",
-          buttonVariant: "outline",
-          haptic: false,
-          errorMessage: t("setupCopyFailed"),
-          onCopied: () => {
-            if (mounted.current && liveScope() === scope) setFeedback("setupCopied");
-          },
-          onCopyError: () => {
-            if (mounted.current && liveScope() === scope) setFeedback("setupCopyFailed");
-          }
-        }, scope + ":" + native + ":" + requestCorrection),
-        !settingsPage && jsx2(Button2, { type: "button", size: "sm", variant: "ghost", disabled: !scope, onClick: hide, children: t("setupHide") })
-      ] }),
-      feedback && jsx2("p", { role: "status", style: prose, children: t(feedback) })
-    ] })
-  ] });
-}
+// src/plugin.jsx
+import * as CloudSDK from "@hermes/plugin-sdk";
 
-// src/native-ui.jsx
-import { useEffect as useEffect3, useRef as useRef3, useState as useState3 } from "react";
-import { jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
-import { host as host3, useValue as useValue3, usePluginI18n as usePluginI18n3, Button as Button3 } from "@hermes/plugin-sdk";
-var prose2 = { fontSize: 12, lineHeight: 1.65, color: "var(--ui-text-tertiary)", margin: 0, overflowWrap: "anywhere" };
-var fields = ["selected", "correction_enabled", "consent_valid", "config_valid", "library_available", "cache_available", "model_load_tested"];
-function parseNativeStatus(value, profile) {
-  if (value?.ok !== true || value.profile !== profile || !value.native || fields.some((key) => typeof value.native[key] !== "boolean") || value.native.model_load_tested !== false) throw new Error("backend_unavailable");
-  return Object.fromEntries(fields.map((key) => [key, value.native[key]]));
-}
-function NativeStatus({ capture: capture2, backend }) {
-  const t = usePluginI18n3(ID);
-  const owner = useValue3(host3.state.focusedSessionOwner);
-  const connection = useValue3(host3.state.connectionId), profile = useValue3(host3.state.profile);
-  const scope = JSON.stringify([ownerKey(owner), connection, profile]);
-  const epoch = useRef3(0), pending = useRef3(false), mounted = useRef3(false);
-  const [snapshot, setSnapshot] = useState3(null);
-  const [loading, setLoading] = useState3(false);
-  const [failed, setFailed] = useState3(false);
-  const allowed = validLocalTarget(capture2());
-  useEffect3(() => {
-    mounted.current = true;
-    const liveScope2 = () => JSON.stringify([ownerKey(host3.state.focusedSessionOwner.get()), host3.state.connectionId.get(), host3.state.profile.get()]);
-    let observed = liveScope2();
-    const invalidate = () => {
-      const next = liveScope2();
-      if (next === observed) return;
-      observed = next;
-      epoch.current++;
-      pending.current = false;
-      if (mounted.current) {
-        setSnapshot(null);
-        setLoading(false);
-        setFailed(false);
-      }
-    };
-    const disposers = [host3.state.focusedSessionOwner, host3.state.connectionId, host3.state.profile].map((atom2) => atom2.subscribe(invalidate));
-    return () => {
-      mounted.current = false;
-      epoch.current++;
-      pending.current = false;
-      for (const dispose of disposers) dispose();
-    };
-  }, [backend]);
-  useEffect3(() => {
-    setSnapshot(null);
-    setFailed(false);
-    setLoading(false);
-  }, [scope]);
-  const current = (token) => mounted.current && token === epoch.current && validLocalTarget(capture2()) && ownerKey(capture2().owner) === ownerKey(owner) && capture2().activeConnectionId === connection && capture2().activeProfile === profile;
-  const check = async () => {
-    if (!allowed || pending.current || !current(epoch.current)) return;
-    const target = capture2(), token = ++epoch.current;
-    pending.current = true;
-    setLoading(true);
-    setFailed(false);
-    setSnapshot(null);
-    try {
-      pickRoute(await host3.profileRoutes(), target);
-      if (!current(token)) return;
-      const value = await backend.request(target, "/native-status", { timeoutMs: 12e3 }, () => {
-        if (!current(token)) throw new Error("owner_unavailable");
-      });
-      if (current(token)) setSnapshot({ scope, value: parseNativeStatus(value, target.owner.profile) });
-    } catch {
-      if (current(token)) setFailed(true);
-    } finally {
-      if (current(token)) {
-        pending.current = false;
-        setLoading(false);
-      }
-    }
-  };
-  const status = snapshot?.scope === scope ? snapshot.value : null;
-  return jsxs3("section", { "aria-label": t("nativeStatusHeading"), style: { display: "grid", gap: 8, minWidth: 0 }, children: [
-    jsx3("h4", { style: { margin: 0, fontSize: 13, fontWeight: 600 }, children: t("nativeStatusHeading") }),
-    jsx3("p", { style: prose2, children: t("nativeStatusHelp") }),
-    jsx3(Button3, { type: "button", size: "sm", variant: "outline", disabled: !allowed || loading, onClick: () => {
-      void check();
-    }, style: { whiteSpace: "normal", height: "auto", minHeight: 30 }, children: t(loading ? "nativeStatusLoading" : "nativeStatusCheck") }),
-    !allowed && jsx3("p", { style: prose2, children: t("nativeStatusLocalChat") }),
-    status && jsxs3("div", { role: "status", style: { display: "grid", gap: 4 }, children: [
-      jsx3("p", { style: prose2, children: t(status.selected ? "nativeSelected" : "nativeNotSelected") }),
-      jsx3("p", { style: prose2, children: t(status.library_available ? "nativeLibraryFound" : "nativeLibraryMissing") }),
-      jsx3("p", { style: prose2, children: t(status.cache_available ? "nativeCacheFound" : "nativeCacheMissing") }),
-      jsx3("p", { style: prose2, children: t(!status.config_valid || status.correction_enabled && !status.consent_valid ? "nativePolicyReview" : status.correction_enabled ? "nativeCorrectionOn" : "nativeCorrectionOff") }),
-      jsx3("p", { style: prose2, children: t("nativeLoadUntested") })
-    ] }),
-    failed && jsx3("p", { role: "status", style: prose2, children: t("nativeStatusFailed") })
-  ] });
-}
+// src/cloud-ui.jsx
+import { useEffect as useEffect2, useLayoutEffect, useRef as useRef2, useState as useState2, useSyncExternalStore } from "react";
+import { jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
+import * as SDK from "@hermes/plugin-sdk";
+import { host as host2, useValue as useValue2, usePluginI18n as usePluginI18n2, queryClient, Button as Button2, Codicon, Textarea } from "@hermes/plugin-sdk";
 
 // src/workflow.mjs
 var record = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -1473,12 +1232,12 @@ function savePreferenceRecord(raw, draft, intent = "keep") {
   const before = workflowSelection(raw);
   if (!before.editable || !record2(draft) || !["keep", "inherit", "native", "contextual"].includes(intent)) throw new Error("invalid_preferences");
   const next = { ...raw || {}, ...settings(draft) };
-  const selected = intent === "keep" ? before.selection : intent;
-  if (selected === "inherit") {
+  const selected2 = intent === "keep" ? before.selection : intent;
+  if (selected2 === "inherit") {
     next.workflow = "inherit";
     next.workflowSchema = 1;
   } else if (intent !== "keep") {
-    next.workflow = selected;
+    next.workflow = selected2;
     if (next.workflowSchema === 1) delete next.workflowSchema;
   }
   return next;
@@ -1508,38 +1267,674 @@ function preferenceEventRelevant(key, connectionId) {
   return key === null || typeof key === "string" && (key.startsWith("hermes.plugin.smart-dictation.settings:") || key === "hermes.plugin.smart-dictation." + commonWorkflowKey(connectionId));
 }
 
-// src/preference-settings.jsx
-import { useEffect as useEffect4, useId as useId2, useRef as useRef4, useState as useState4 } from "react";
+// src/cloud.mjs
+var deny = () => {
+  throw new Error("owner_unavailable");
+};
+var id2 = (s) => typeof s === "string" && s.trim() === s && s !== "" && !/[\x00-\x1f\x7f]/.test(s);
+var nonLocal = (owner) => Boolean(owner && owner.connectionId !== "local");
+function selected(storage, owner) {
+  const p = preferenceState(storage, owner);
+  return p.source === "profile" && p.selection === "contextual" ? p.cfg : null;
+}
+function saved(target) {
+  return validLocalTarget(target) && nonLocal(target.owner) && [target.owner.connectionId, target.owner.profile, target.storedId, target.runtimeId].every(id2) && ![target.storedId, target.runtimeId].includes("new");
+}
+async function cloudRoute(host9, target, guard) {
+  if (!saved(target)) deny();
+  const { connectionId, profile } = target.owner;
+  guard();
+  const [sources, routes] = await Promise.all([host9.connections(), host9.profileRoutes(connectionId)]);
+  guard();
+  const source = sources.filter((s) => s?.id === connectionId);
+  const found = routes.filter((r) => r?.connectionId === connectionId && r.profile === profile);
+  if (source.length !== 1 || source[0].kind !== "cloud" || found.length !== 1 || found[0].mode !== "remote" || found[0].targetProfile !== profile) deny();
+  return Object.freeze({ connectionId, profile, targetProfile: profile, mode: "remote" });
+}
+function cloudStatus(value, profile) {
+  const caps = value?.capabilities, stt = value?.stt;
+  if (value?.ok !== true || value.profile !== profile || !Array.isArray(caps) || !caps.includes("cloud-contextual-v1") || !caps.includes("async-transcription-v1") || stt?.provider !== "local" || stt.available !== true || stt.cache_verified !== true || !id2(stt.model) || !Number.isSafeInteger(value.max_audio_bytes) || value.max_audio_bytes <= 0 || value.transcription_busy !== false) throw new Error(value?.transcription_busy === true ? "busy" : "backend_unavailable");
+  return value;
+}
+function check(value, target) {
+  if (!value || typeof value !== "object" || Array.isArray(value) || value.error || value.ok === false) deny();
+  for (const [key, expected] of Object.entries({
+    profile: target.owner.profile,
+    profile_name: target.owner.profile,
+    owner_profile: target.owner.profile,
+    connectionId: target.owner.connectionId,
+    connection_id: target.owner.connectionId,
+    session_id: target.runtimeId,
+    sessionId: target.runtimeId,
+    stored_session_id: target.storedId,
+    storedSessionId: target.storedId
+  })) {
+    if (Object.hasOwn(value, key) && value[key] !== expected) deny();
+  }
+}
+function visibleText(row2) {
+  let meta = row2.display_metadata;
+  if (typeof meta === "string") {
+    try {
+      meta = JSON.parse(meta);
+    } catch {
+      return "";
+    }
+  }
+  if (meta != null && (typeof meta !== "object" || Array.isArray(meta) || meta.model_only || meta.hidden || meta.error || meta.error_surface || meta.interrupted || meta.cancelled)) return "";
+  if (row2.hidden || row2.is_hidden || row2.compacted || row2.steer || row2.reasoning === true || row2.interrupted || row2.cancelled || row2.tool_calls?.length || row2.function_call || row2.finish_reason && !["stop", "end_turn"].includes(row2.finish_reason) || row2.channel && row2.channel !== "final" || row2.display_kind && !["text", "message", "final"].includes(row2.display_kind)) return "";
+  const text3 = Object.hasOwn(row2, "display_content") ? row2.display_content : row2.text;
+  if (typeof text3 !== "string") return "";
+  const prose5 = text3.split(/^[ \t]*---[ \t]+(?:Attached Context|Context Warnings)[ \t]+---/im, 1)[0].trim();
+  if (/^\[(?:Background process\s+\S+\s+heartbeat\s+#\d+|System(?: note)?:|IMPORTANT:|INTERNAL NOTIFICATION|ASYNC DELEGATION|Triggering message id:|Runtime note:)/im.test(prose5)) return "";
+  if (/<\/?(?:think|thinking|analysis|reasoning|memory-context)\b|@(?:image|file|folder|terminal|tool|url):/i.test(prose5)) return "";
+  if (/data:\s*(?:image|audio|video|application)\/|;base64,|!\[[^\n]*\]\(|\bMEDIA:|\[(?:(?:Image|Audio|Video) attached|Video frames from|audio omitted:|screenshot\b|The user (?:sent|attached) (?:an audio|a video))/i.test(prose5)) return "";
+  return prose5;
+}
+function displayRows(rows, target) {
+  if (!Array.isArray(rows)) throw new Error("context_unavailable");
+  const display = [];
+  let question = "", answer = "";
+  const flush = () => {
+    if (question && answer) display.push({ role: "user", text: question }, { role: "assistant", text: answer });
+    question = "";
+    answer = "";
+  };
+  for (const row2 of rows) {
+    check(row2, target);
+    if (row2.role === "user") {
+      flush();
+      question = visibleText(row2);
+    } else if (row2.role === "assistant") {
+      answer = visibleText(row2);
+    } else {
+      answer = "";
+      if (row2.role !== "tool" && row2.role !== "function") question = "";
+    }
+  }
+  if (!target.busy) flush();
+  else display.push({ role: "user", text: "" });
+  return display;
+}
+function responseContract(params) {
+  const key = "corrected_" + Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, "0")).join("");
+  const instructions = params.instructions.replace("Return only the corrected transcript,", "Correct the transcript,") + `
+Required final output: one JSON object with exactly one string field named "${key}" containing the corrected transcript. No Markdown, reasoning or additional keys.`;
+  const parse = (result) => {
+    const fail2 = () => {
+      throw new Error("invalid_correction");
+    };
+    if (typeof result.text !== "string" || result.text.length > 1e5 || result.tool_calls?.length || result.function_call || result.finish_reason && !["stop", "end_turn"].includes(result.finish_reason)) fail2();
+    const text3 = result.text.trim();
+    if (!/^\{\s*"corrected_[0-9a-f]{12}"\s*:\s*"(?:[^"\\]|\\.)*"\s*\}$/.test(text3)) fail2();
+    let value;
+    try {
+      value = JSON.parse(text3)[key];
+    } catch {
+      fail2();
+    }
+    if (typeof value !== "string" || /<\/?(?:think|reasoning|analysis)\b/i.test(value)) fail2();
+    return { text: value };
+  };
+  return { params: { ...params, instructions }, parse };
+}
+var CloudRecorder = class extends RecorderCoordinator {
+  valid(op) {
+    if (super.valid(op)) return true;
+    if (this.operation === op && !op.discard && !this.disposed) {
+      if (op.generation === this.controller.generation) this.controller.cancel("owner_unavailable");
+      else this.close(op);
+    }
+    return false;
+  }
+};
+var CloudController = class extends DictationController {
+  constructor(env) {
+    const { host: host9, ctx, capture: capture2, queryClient: queryClient3 } = env;
+    const backend = new OwnerBackend(ctx, capture2, queryClient3);
+    const status = async (target, guard) => {
+      const result = await backend.request(target, "/cloud-status", { timeoutMs: 12e3 }, guard);
+      guard();
+      check(result, target);
+      return cloudStatus(result, target.owner.profile);
+    };
+    super({
+      capture: capture2,
+      resolveRoute: (target, g) => cloudRoute(host9, target, () => this.assert(g)),
+      getDraft: (key) => host9.composer.getDraft(key),
+      setDraft: (key, text3) => host9.composer.setDraft(key, text3),
+      status: (target) => status(target, this.guard()),
+      readSoul: async (target) => {
+        const guard = this.guard();
+        const result = await backend.request(target, "/soul", { timeoutMs: 12e3 }, guard);
+        guard();
+        check(result, target);
+        return result;
+      },
+      transcribe: async (blob, target, g) => {
+        const guard = () => this.assert(g);
+        await cloudRoute(host9, target, guard);
+        guard();
+        const result = await backend.transcribe(blob, target, guard, this.backend, true);
+        guard();
+        check(result, target);
+        return result;
+      },
+      rpc: async (route, method, params, timeout) => {
+        const guard = this.guard(), target = this.target;
+        guard();
+        if (params.session_id !== target.runtimeId || params.profile !== target.owner.profile) deny();
+        if (method === "llm.oneshot") {
+          await cloudRoute(host9, target, guard);
+          guard();
+          await status(target, guard);
+          guard();
+          const contract = responseContract(params);
+          const checkDeadline = () => {
+            guard();
+            if (this.state.phase !== "correcting" || performance.now() >= this.deadline) throw new Error("correction_timeout");
+          };
+          checkDeadline();
+          const reply = await host9.requestProfile(route, method, contract.params, timeout);
+          checkDeadline();
+          check(reply, target);
+          return contract.parse(reply);
+        } else if (!["session.info", "session.history"].includes(method)) deny();
+        const result = await host9.requestProfile(route, method, params, timeout);
+        guard();
+        check(result, target);
+        if (method === "session.info" && result.profile_name !== target.owner.profile) deny();
+        return method === "session.history" ? { messages: displayRows(result.messages, target) } : result;
+      },
+      stopRecording: () => this.recorder.cancel()
+    });
+    this.env = env;
+    this.recorder = new CloudRecorder(this, env.media);
+  }
+  correct(raw, g) {
+    this.assert(g);
+    this.deadline = performance.now() + this.cfg.timeoutSeconds * 1e3;
+    return super.correct(raw, g);
+  }
+  guard() {
+    const g = this.generation;
+    return () => this.assert(g);
+  }
+  prepare(config) {
+    if (this.pending || this.disposed || ["preparing", "ready", "recording", "transcribing", "correcting"].includes(this.state.phase)) throw new Error("busy");
+    const { host: host9, epoch, revision, capture: capture2, ctx, surface } = this.env;
+    const target = capture2(), generation = epoch?.(), gateway = host9.getGateway?.(), version = revision();
+    const expected = JSON.stringify(config);
+    const lease = () => {
+      try {
+        return Boolean(config && gateway && Number.isSafeInteger(generation) && epoch() === generation && gateway === host9.getGateway() && host9.state.gateway?.get() === "open" && revision() === version && sameTarget(target, capture2()) && surface(target) && expected === JSON.stringify(selected(ctx.storage, target.owner)));
+      } catch {
+        return false;
+      }
+    };
+    if (!saved(target) || !lease()) deny();
+    this.lease = lease;
+    return super.prepare(config);
+  }
+  current(g) {
+    return super.current(g) && Boolean(this.lease?.());
+  }
+  assert(g) {
+    if (this.current(g)) return;
+    if (g === this.generation && !this.disposed && this.target) this.cancel("owner_unavailable");
+    deny();
+  }
+  observeOwner() {
+    if (this.target && !this.current(this.generation)) this.cancel("owner_unavailable");
+  }
+  cancel(reason) {
+    this.lease = null;
+    this.before = null;
+    this.context = {};
+    this.cfg = null;
+    this.target = null;
+    super.cancel(reason);
+    this.emit({ raw: "", corrected: "", warnings: [] });
+  }
+  dispose() {
+    super.dispose();
+    this.recorder.dispose();
+  }
+};
+
+// src/cloud-ui.jsx
+var fade = ':root[data-shell="portal"] [data-slot="composer-root"][data-portal-composer] > div > [data-slot="composer-surface"] > [data-slot="composer-fade"]';
+var idle = '> .portal-composer-body[data-slot="portal-composer-body"] > .portal-composer-tools[data-slot="composer-tools"] > .portal-composer-actions > [data-slot="portal-composer-voice"] > button.portal-composer-mic[data-dictation="off"][aria-pressed="false"]:enabled:not(:focus)';
+var button = '> [data-sd-cloud="verified"] > button[data-sd-start]:enabled';
+var rule = `${fade}:has(${button}) ${idle} { display:none !important }
+${fade}:has(${idle}) ${button} > [data-sd-icon] { display:inline-flex !important }`;
+var row = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, minWidth: 0 };
+var btn = (label, onClick, attrs = {}) => jsx2(Button2, { type: "button", size: "sm", variant: "outline", onClick, ...attrs, children: label });
+var running = (phase) => ["preparing", "ready", "recording", "transcribing", "correcting"].includes(phase);
+function CloudSlot({ runtime, capture: capture2, preferences }) {
+  const slot = SDK.useComposerSession();
+  useValue2(host2.state.focusedSessionOwner);
+  useValue2(host2.state.focusedSessionId);
+  useValue2(host2.state.focusedStoredSessionId);
+  useValue2(host2.state.profile);
+  useValue2(host2.state.connectionId);
+  const version = useValue2(preferences), status = useValue2(host2.state.gateway);
+  const epoch = SDK.useGatewayActivationEpoch();
+  const target = capture2();
+  if (status !== "open" || !saved(target) || slot?.sessionId !== target.runtimeId || slot.storedSessionId !== target.storedId || !selected(runtime.ctx.storage, target.owner)) return null;
+  return jsx2(CloudInput, { runtime, target, capture: capture2, preferences }, JSON.stringify([targetKey(target), version, epoch]));
+}
+function CloudInput({ runtime, target, capture: capture2, preferences }) {
+  const t = usePluginI18n2(ID), ref = useRef2(null), live = useRef2(null);
+  const [available, setAvailable] = useState2(false), [expanded, setExpanded] = useState2(false);
+  const [controller, setController] = useState2(null);
+  useLayoutEffect(() => {
+    const { ctx, backend } = runtime;
+    let active2 = true;
+    const epoch = SDK.gatewayActivationEpoch(), gateway = host2.getGateway(), version = preferences.get();
+    const bound = () => active2 && epoch === SDK.gatewayActivationEpoch() && gateway && gateway === host2.getGateway() && version === preferences.get() && sameTarget(target, capture2()) && saved(capture2()) && host2.state.gateway.get() === "open";
+    const surface = () => !document.hidden && bound() && ref.current?.isConnected && !ref.current.closest('[inert],[aria-hidden="true"]') && ref.current.getClientRects().length > 0 && (ref.current.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true);
+    const c = new CloudController({ host: host2, ctx, capture: capture2, queryClient, epoch: SDK.gatewayActivationEpoch, revision: preferences.get.bind(preferences), surface });
+    live.current = c;
+    setController(c);
+    const update = () => {
+      c.observeOwner();
+      if (!bound()) setAvailable(false);
+    };
+    const off = [
+      host2.state.focusedSessionOwner,
+      host2.state.focusedSessionId,
+      host2.state.focusedStoredSessionId,
+      host2.state.connectionId,
+      host2.state.profile,
+      host2.state.gateway,
+      preferences
+    ].map((atom2) => atom2.subscribe(update));
+    const guard = () => {
+      if (!bound()) throw new Error("owner_unavailable");
+    };
+    void (async () => {
+      try {
+        await cloudRoute(host2, target, guard);
+        guard();
+        const result = await backend.request(target, "/cloud-status", { timeoutMs: 12e3 }, guard);
+        guard();
+        cloudStatus(result, target.owner.profile);
+        setAvailable(true);
+      } catch {
+        if (active2) setAvailable(false);
+      }
+    })();
+    return () => {
+      active2 = false;
+      live.current = null;
+      for (const stop of off) stop();
+      c.dispose();
+    };
+  }, [runtime]);
+  if (!controller || !available) return null;
+  return jsx2(CloudControls, { controller, live, root: ref, expanded, setExpanded, target, t });
+}
+function CloudControls({ controller: c, live, root, expanded, setExpanded, target, t }) {
+  const state = useSyncExternalStore((fn) => c.subscribe(fn), () => c.state, () => c.state);
+  const [visible, setVisible] = useState2(false);
+  const config = selected(c.env.ctx.storage, target.owner);
+  const busy = running(state.phase) || state.pending, recording = state.phase === "recording";
+  const proof = state.phase === "applied" && !state.message && state.corrected && state.applied?.after === c.before + (c.before && !/\s$/.test(c.before) ? " " : "") + state.corrected && c.current(c.generation);
+  const verified = Boolean(visible && proof && config?.startOnClick);
+  useLayoutEffect(() => {
+    const update = () => {
+      c.observeOwner();
+      setVisible(Boolean(c.env.surface()));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(root.current);
+    document.addEventListener("visibilitychange", update);
+    const attributes = new MutationObserver(update);
+    for (let node = root.current; node; node = node.parentElement) {
+      attributes.observe(node, { attributes: true, attributeFilter: ["class", "style", "hidden", "inert", "aria-hidden"] });
+    }
+    return () => {
+      observer.disconnect();
+      attributes.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [c]);
+  const run = (fn) => {
+    if (live.current !== c || !config || !c.env.surface() || !sameTarget(target, c.env.capture())) return;
+    try {
+      Promise.resolve(fn()).catch((error) => {
+        if (live.current === c) c.emit({ message: safeError(error) });
+      });
+    } catch (error) {
+      c.emit({ message: safeError(error) });
+    }
+  };
+  const start = () => run(() => {
+    setExpanded(true);
+    return c.recorder.start(config);
+  });
+  const show = expanded || busy || ["raw", "review", "error"].includes(state.phase);
+  return jsxs2("div", { ref: root, "data-sd-cloud": verified ? "verified" : "trial", style: { ...row, fontSize: 12, paddingBlock: 4 }, children: [
+    verified && jsx2("style", { children: rule }),
+    btn(
+      [jsx2("span", { "data-sd-icon": "", style: { display: "none" }, children: jsx2(Codicon, { name: "mic", size: "1rem" }) }, "icon"), t("workflow_contextual")],
+      verified ? start : () => setExpanded(!show),
+      { "data-sd-start": "", disabled: busy, "aria-expanded": show }
+    ),
+    verified && btn(t("openPanel"), () => setExpanded(!expanded)),
+    show && jsxs2("div", { style: { display: "grid", gap: 6, width: "100%", maxHeight: "min(260px,40vh)", overflow: "auto", overflowWrap: "anywhere" }, children: [
+      jsx2("span", { children: t("cloudNotice") }),
+      jsx2("span", { role: "status", children: state.message ? t("error_" + state.message) : t("phase_" + state.phase) }),
+      jsxs2("div", { style: row, children: [
+        !busy && btn(t("start"), start, { "data-sd-record": "" }),
+        recording && btn(t("stop"), () => run(() => c.recorder.stop(false)), { "data-sd-stop": "" }),
+        busy && btn(t("cancel"), () => run(() => c.cancel())),
+        !busy && state.applied && btn(t("restore"), () => run(() => c.restore())),
+        !busy && !state.applied && state.corrected && btn(t("applyCorrected"), () => run(() => c.applyCorrected())),
+        !busy && !state.applied && state.raw && btn(t("applyRaw"), () => run(() => c.applyRaw())),
+        !busy && btn(t("cloudClose"), () => {
+          c.cancel();
+          setExpanded(false);
+        })
+      ] }),
+      state.corrected && jsx2(Textarea, { "aria-label": t("correctedLabel"), readOnly: true, value: state.corrected, rows: 2 }),
+      state.raw && jsxs2("details", { open: !state.corrected, children: [jsx2("summary", { children: t("rawLabel") }), jsx2(Textarea, { "aria-label": t("rawLabel"), readOnly: true, value: state.raw, rows: 2 })] })
+    ] })
+  ] });
+}
+
+// src/setup-guide.jsx
+import { useEffect as useEffect3, useId, useRef as useRef3, useState as useState3 } from "react";
+import { jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
+import { host as host3, useValue as useValue3, usePluginI18n as usePluginI18n3, Button as Button3, Checkbox, Textarea as Textarea2, CopyButton } from "@hermes/plugin-sdk";
+var prose = { margin: 0, fontSize: 12, lineHeight: 1.65, color: "var(--ui-text-tertiary)", overflowWrap: "anywhere" };
+var liveScope = () => setupScope(host3.state.connectionId.get(), host3.state.profile.get());
+function SetupGuide({ ctx, native = false, forceOpen = false, settingsPage = false }) {
+  const t = usePluginI18n3(ID);
+  const connection = useValue3(host3.state.connectionId);
+  const profile = useValue3(host3.state.profile);
+  const scope = setupScope(connection, profile);
+  const uid = useId();
+  const hidden = () => Boolean(scope && ctx.storage.get("setup-guide-hidden:" + scope, false) === true);
+  const [view, setView] = useState3(() => ({ scope, open: settingsPage || !hidden() }));
+  const [inventory, setInventory] = useState3({ scope: "", profiles: [], selected: [], loaded: false });
+  const [loading, setLoading] = useState3("");
+  const [feedback, setFeedback] = useState3("");
+  const [requestCorrection, setRequestCorrection] = useState3(native);
+  const sequence = useRef3(0);
+  const inflight = useRef3(false);
+  const mounted = useRef3(false);
+  const isOpen = view.scope === scope ? view.open : settingsPage || !hidden();
+  const current = inventory.scope === scope && Boolean(scope);
+  const profiles = current ? inventory.profiles : [];
+  const selected2 = current ? inventory.selected : [];
+  const request = t("setupAgentRequest", selected2, native, requestCorrection);
+  useEffect3(() => {
+    mounted.current = true;
+    let observedScope = liveScope();
+    const invalidate = () => {
+      const next = liveScope();
+      if (next === observedScope) return;
+      observedScope = next;
+      sequence.current++;
+      inflight.current = false;
+      if (mounted.current) {
+        setLoading("");
+        setFeedback("");
+        setRequestCorrection(native);
+        setInventory({ scope: "", profiles: [], selected: [], loaded: false });
+      }
+    };
+    const disposers = [host3.state.connectionId, host3.state.profile].map((a) => a.subscribe(invalidate));
+    return () => {
+      mounted.current = false;
+      sequence.current++;
+      inflight.current = false;
+      for (const dispose of disposers) dispose();
+    };
+  }, [ctx]);
+  useEffect3(() => {
+    sequence.current++;
+    inflight.current = false;
+    setInventory({ scope: "", profiles: [], selected: [], loaded: false });
+    setLoading("");
+    setFeedback("");
+    setRequestCorrection(native);
+    setView({ scope, open: settingsPage || !hidden() });
+  }, [scope, ctx, settingsPage]);
+  useEffect3(() => {
+    if (forceOpen) setView({ scope, open: true });
+  }, [forceOpen, scope]);
+  useEffect3(() => {
+    setFeedback("");
+    setRequestCorrection(native);
+  }, [native]);
+  const load = async () => {
+    if (!scope || liveScope() !== scope || inflight.current) return;
+    const ticket = ++sequence.current;
+    inflight.current = true;
+    setLoading(scope);
+    setFeedback("");
+    const valid = () => mounted.current && ticket === sequence.current && liveScope() === scope;
+    try {
+      const names = setupProfiles(await host3.profileRoutes(), connection);
+      if (!valid()) return;
+      setInventory((previous) => ({
+        scope,
+        profiles: names,
+        loaded: true,
+        selected: previous.scope === scope && previous.loaded ? retainSetupSelection(previous.selected, names) : names.includes(profile) ? [profile] : []
+      }));
+      if (!names.length) setFeedback("setupNoProfiles");
+    } catch {
+      if (valid()) setFeedback("setupInventoryFailed");
+    } finally {
+      if (valid()) {
+        inflight.current = false;
+        setLoading("");
+      }
+    }
+  };
+  const choose = (names) => {
+    if (liveScope() !== scope) return;
+    setFeedback("");
+    setInventory((previous) => previous.scope === scope ? { ...previous, selected: retainSetupSelection(names, previous.profiles) } : previous);
+  };
+  const copy = () => {
+    if (!mounted.current || liveScope() !== scope) throw new Error("setup_scope_changed");
+    return request;
+  };
+  const hide = () => {
+    if (!scope || liveScope() !== scope) return;
+    ctx.storage.set("setup-guide-hidden:" + scope, true);
+    setView({ scope, open: false });
+  };
+  return jsxs3("section", { "data-smart-dictation-setup": "", style: { display: "grid", gap: 10, minWidth: 0, padding: 12, border: "1px solid var(--ui-stroke-secondary)", borderRadius: 8 }, children: [
+    jsx3("style", { children: ".smart-dictation-setup-controls button{white-space:normal;overflow-wrap:anywhere;max-width:100%;height:auto;min-height:30px}.smart-dictation-setup-controls{min-width:0}" }),
+    jsxs3("div", { className: "smart-dictation-setup-controls", style: { display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between" }, children: [
+      jsx3("h4", { style: { margin: 0, fontSize: 13, fontWeight: 600 }, children: t("setupHeading") }),
+      jsx3(Button3, { type: "button", size: "sm", variant: "ghost", "aria-expanded": isOpen, onClick: () => setView({ scope, open: !isOpen }), children: t(isOpen ? "setupCollapse" : "setupExpand") })
+    ] }),
+    isOpen && jsxs3("div", { style: { display: "grid", gap: 10, minWidth: 0 }, children: [
+      jsx3("p", { style: prose, children: t(native ? "setupNativeIntro" : "setupContextIntro") }),
+      jsx3("p", { style: prose, children: t("setupNoActivation") }),
+      jsxs3("ol", { style: { ...prose, paddingInlineStart: 20 }, children: [
+        jsx3("li", { children: t("setupStepProfile") }),
+        jsx3("li", { children: t("setupStepLocal") }),
+        jsx3("li", { children: t("setupStepModel") })
+      ] }),
+      jsx3("p", { style: prose, children: t("setupRequestHelp") }),
+      jsx3("div", { className: "smart-dictation-setup-controls", children: jsx3(Button3, { type: "button", size: "sm", variant: "outline", disabled: !scope || loading === scope, onClick: () => {
+        void load();
+      }, children: t(loading === scope ? "setupLoading" : current && inventory.loaded ? "setupRefresh" : "setupChoose") }) }),
+      profiles.length > 0 && jsxs3("fieldset", { style: { margin: 0, padding: 10, border: "1px solid var(--ui-stroke-secondary)", borderRadius: 6, minWidth: 0 }, children: [
+        jsx3("legend", { style: prose, children: t("setupTargets") }),
+        jsx3("div", { style: { display: "grid", gap: 8, maxHeight: 160, overflowY: "auto", minWidth: 0 }, children: profiles.map((name, index) => jsxs3("label", { htmlFor: `${uid}-${index}`, style: { display: "flex", alignItems: "flex-start", gap: 8, minWidth: 0, cursor: "pointer" }, children: [
+          jsx3(Checkbox, { id: `${uid}-${index}`, "aria-label": name, checked: selected2.includes(name), style: { flexShrink: 0, marginTop: 2 }, onCheckedChange: (checked) => choose(checked === true ? [...selected2, name] : selected2.filter((value) => value !== name)) }),
+          jsx3("span", { style: { ...prose, minWidth: 0 }, children: name })
+        ] }, name)) }),
+        jsxs3("div", { className: "smart-dictation-setup-controls", style: { display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }, children: [
+          jsx3(Button3, { type: "button", size: "sm", variant: "ghost", onClick: () => choose(profiles), children: t("setupSelectAll") }),
+          jsx3(Button3, { type: "button", size: "sm", variant: "ghost", onClick: () => choose([]), children: t("setupClear") })
+        ] })
+      ] }),
+      jsx3("p", { style: prose, children: t("setupSelection", selected2.length) }),
+      native && jsxs3("label", { htmlFor: `${uid}-correction`, style: { display: "flex", gap: 8, alignItems: "flex-start", minWidth: 0 }, children: [
+        jsx3(Checkbox, { id: `${uid}-correction`, "aria-label": t("setupCorrectionRequest"), checked: requestCorrection, onCheckedChange: (value) => {
+          setRequestCorrection(value === true);
+          setFeedback("");
+        }, style: { flexShrink: 0, marginTop: 3 } }),
+        jsxs3("span", { style: { ...prose, minWidth: 0 }, children: [jsx3("span", { style: { display: "block", fontWeight: 500 }, children: t("setupCorrectionRequest") }), jsx3("span", { style: { display: "block" }, children: t("setupCorrectionHelp") })] })
+      ] }),
+      jsx3(Textarea2, { readOnly: true, "aria-label": t("setupRequestLabel"), value: request, rows: 5, style: { width: "100%", minWidth: 0, maxWidth: "100%", resize: "vertical", fontSize: 12, lineHeight: 1.6, overflowWrap: "anywhere" } }),
+      jsxs3("div", { className: "smart-dictation-setup-controls", style: { display: "flex", flexWrap: "wrap", gap: 8 }, children: [
+        jsx3(CopyButton, {
+          text: copy,
+          label: t("setupCopy"),
+          buttonSize: "sm",
+          buttonVariant: "outline",
+          haptic: false,
+          errorMessage: t("setupCopyFailed"),
+          onCopied: () => {
+            if (mounted.current && liveScope() === scope) setFeedback("setupCopied");
+          },
+          onCopyError: () => {
+            if (mounted.current && liveScope() === scope) setFeedback("setupCopyFailed");
+          }
+        }, scope + ":" + native + ":" + requestCorrection),
+        !settingsPage && jsx3(Button3, { type: "button", size: "sm", variant: "ghost", disabled: !scope, onClick: hide, children: t("setupHide") })
+      ] }),
+      feedback && jsx3("p", { role: "status", style: prose, children: t(feedback) })
+    ] })
+  ] });
+}
+
+// src/native-ui.jsx
+import { useEffect as useEffect4, useRef as useRef4, useState as useState4 } from "react";
 import { jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
-import { host as host4, useValue as useValue4, usePluginI18n as usePluginI18n4, Button as Button4, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@hermes/plugin-sdk";
+import { host as host4, useValue as useValue4, usePluginI18n as usePluginI18n4, Button as Button4 } from "@hermes/plugin-sdk";
+var prose2 = { fontSize: 12, lineHeight: 1.65, color: "var(--ui-text-tertiary)", margin: 0, overflowWrap: "anywhere" };
+var fields = ["selected", "correction_enabled", "consent_valid", "config_valid", "library_available", "cache_available", "model_load_tested"];
+function parseNativeStatus(value, profile) {
+  if (value?.ok !== true || value.profile !== profile || !value.native || fields.some((key) => typeof value.native[key] !== "boolean") || value.native.model_load_tested !== false) throw new Error("backend_unavailable");
+  return Object.fromEntries(fields.map((key) => [key, value.native[key]]));
+}
+function NativeStatus({ capture: capture2, backend }) {
+  const t = usePluginI18n4(ID);
+  const owner = useValue4(host4.state.focusedSessionOwner);
+  const connection = useValue4(host4.state.connectionId), profile = useValue4(host4.state.profile);
+  const scope = JSON.stringify([ownerKey(owner), connection, profile]);
+  const epoch = useRef4(0), pending = useRef4(false), mounted = useRef4(false);
+  const [snapshot, setSnapshot] = useState4(null);
+  const [loading, setLoading] = useState4(false);
+  const [failed, setFailed] = useState4(false);
+  const allowed = validLocalTarget(capture2());
+  useEffect4(() => {
+    mounted.current = true;
+    const liveScope2 = () => JSON.stringify([ownerKey(host4.state.focusedSessionOwner.get()), host4.state.connectionId.get(), host4.state.profile.get()]);
+    let observed = liveScope2();
+    const invalidate = () => {
+      const next = liveScope2();
+      if (next === observed) return;
+      observed = next;
+      epoch.current++;
+      pending.current = false;
+      if (mounted.current) {
+        setSnapshot(null);
+        setLoading(false);
+        setFailed(false);
+      }
+    };
+    const disposers = [host4.state.focusedSessionOwner, host4.state.connectionId, host4.state.profile].map((atom2) => atom2.subscribe(invalidate));
+    return () => {
+      mounted.current = false;
+      epoch.current++;
+      pending.current = false;
+      for (const dispose of disposers) dispose();
+    };
+  }, [backend]);
+  useEffect4(() => {
+    setSnapshot(null);
+    setFailed(false);
+    setLoading(false);
+  }, [scope]);
+  const current = (token) => mounted.current && token === epoch.current && validLocalTarget(capture2()) && ownerKey(capture2().owner) === ownerKey(owner) && capture2().activeConnectionId === connection && capture2().activeProfile === profile;
+  const check2 = async () => {
+    if (!allowed || pending.current || !current(epoch.current)) return;
+    const target = capture2(), token = ++epoch.current;
+    pending.current = true;
+    setLoading(true);
+    setFailed(false);
+    setSnapshot(null);
+    try {
+      pickRoute(await host4.profileRoutes(), target);
+      if (!current(token)) return;
+      const value = await backend.request(target, "/native-status", { timeoutMs: 12e3 }, () => {
+        if (!current(token)) throw new Error("owner_unavailable");
+      });
+      if (current(token)) setSnapshot({ scope, value: parseNativeStatus(value, target.owner.profile) });
+    } catch {
+      if (current(token)) setFailed(true);
+    } finally {
+      if (current(token)) {
+        pending.current = false;
+        setLoading(false);
+      }
+    }
+  };
+  const status = snapshot?.scope === scope ? snapshot.value : null;
+  return jsxs4("section", { "aria-label": t("nativeStatusHeading"), style: { display: "grid", gap: 8, minWidth: 0 }, children: [
+    jsx4("h4", { style: { margin: 0, fontSize: 13, fontWeight: 600 }, children: t("nativeStatusHeading") }),
+    jsx4("p", { style: prose2, children: t("nativeStatusHelp") }),
+    jsx4(Button4, { type: "button", size: "sm", variant: "outline", disabled: !allowed || loading, onClick: () => {
+      void check2();
+    }, style: { whiteSpace: "normal", height: "auto", minHeight: 30 }, children: t(loading ? "nativeStatusLoading" : "nativeStatusCheck") }),
+    !allowed && jsx4("p", { style: prose2, children: t("nativeStatusLocalChat") }),
+    status && jsxs4("div", { role: "status", style: { display: "grid", gap: 4 }, children: [
+      jsx4("p", { style: prose2, children: t(status.selected ? "nativeSelected" : "nativeNotSelected") }),
+      jsx4("p", { style: prose2, children: t(status.library_available ? "nativeLibraryFound" : "nativeLibraryMissing") }),
+      jsx4("p", { style: prose2, children: t(status.cache_available ? "nativeCacheFound" : "nativeCacheMissing") }),
+      jsx4("p", { style: prose2, children: t(!status.config_valid || status.correction_enabled && !status.consent_valid ? "nativePolicyReview" : status.correction_enabled ? "nativeCorrectionOn" : "nativeCorrectionOff") }),
+      jsx4("p", { style: prose2, children: t("nativeLoadUntested") })
+    ] }),
+    failed && jsx4("p", { role: "status", style: prose2, children: t("nativeStatusFailed") })
+  ] });
+}
+
+// src/preference-settings.jsx
+import { useEffect as useEffect5, useId as useId2, useRef as useRef5, useState as useState5 } from "react";
+import { jsx as jsx5, jsxs as jsxs5 } from "react/jsx-runtime";
+import { host as host5, useValue as useValue5, usePluginI18n as usePluginI18n5, Button as Button5, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@hermes/plugin-sdk";
 var prose3 = { margin: 0, fontSize: 12, lineHeight: 1.65, color: "var(--ui-text-tertiary)", overflowWrap: "anywhere" };
 var selectStyle = { width: "100%", minWidth: 0, minHeight: 32, height: "auto", whiteSpace: "normal" };
-function ModeSelect({ id: id2, label, value, disabled, onChange, inherit, t }) {
-  return jsxs4("div", { style: { display: "grid", gap: 6, minWidth: 0 }, children: [
-    jsx4("label", { htmlFor: id2, style: { fontSize: 12, fontWeight: 500, minWidth: 0, overflowWrap: "anywhere" }, children: label }),
-    jsxs4(Select, { value, disabled, onValueChange: onChange, children: [
-      jsx4(SelectTrigger, { id: id2, "aria-label": label, style: selectStyle, children: jsx4(SelectValue, {}) }),
-      jsxs4(SelectContent, { children: [
-        inherit && jsx4(SelectItem, { value: "inherit", children: t("workflow_inherit") }),
-        jsx4(SelectItem, { value: "contextual", children: t("workflow_contextual") }),
-        jsx4(SelectItem, { value: "native", children: t("workflow_native") })
+function ModeSelect({ id: id3, label, value, disabled, onChange, inherit, t }) {
+  return jsxs5("div", { style: { display: "grid", gap: 6, minWidth: 0 }, children: [
+    jsx5("label", { htmlFor: id3, style: { fontSize: 12, fontWeight: 500, minWidth: 0, overflowWrap: "anywhere" }, children: label }),
+    jsxs5(Select, { value, disabled, onValueChange: onChange, children: [
+      jsx5(SelectTrigger, { id: id3, "aria-label": label, style: selectStyle, children: jsx5(SelectValue, {}) }),
+      jsxs5(SelectContent, { children: [
+        inherit && jsx5(SelectItem, { value: "inherit", children: t("workflow_inherit") }),
+        jsx5(SelectItem, { value: "contextual", children: t("workflow_contextual") }),
+        jsx5(SelectItem, { value: "native", children: t("workflow_native") })
       ] })
     ] })
   ] });
 }
 function PreferenceModes({ ctx, capture: capture2, selection, onSelectionChange, disabled = false, selectionDisabled = false, canApply = () => true, onCommonChanged }) {
-  const t = usePluginI18n4(ID), uid = useId2();
-  const owner = useValue4(host4.state.focusedSessionOwner);
-  const connection = useValue4(host4.state.connectionId), profile = useValue4(host4.state.profile);
+  const t = usePluginI18n5(ID), uid = useId2();
+  const owner = useValue5(host5.state.focusedSessionOwner);
+  const connection = useValue5(host5.state.connectionId), profile = useValue5(host5.state.profile);
   const scope = JSON.stringify([ownerKey(owner), connection, profile]);
   const currentState = () => preferenceState(ctx.storage, capture2().owner);
   const first = preferenceState(ctx.storage, owner);
-  const [draft, setDraft] = useState4(first.common.workflow);
-  const baseline = useRef4(first.commonRaw), dirty = useRef4(false), epoch = useRef4(0), pending = useRef4(false), mounted = useRef4(false);
-  const [busy, setBusy] = useState4(false), [saved, setSaved] = useState4(false), [failed, setFailed] = useState4(false);
+  const [draft, setDraft] = useState5(first.common.workflow);
+  const baseline = useRef5(first.commonRaw), dirty = useRef5(false), epoch = useRef5(0), pending = useRef5(false), mounted = useRef5(false);
+  const [busy, setBusy] = useState5(false), [saved2, setSaved] = useState5(false), [failed, setFailed] = useState5(false);
   const liveScope2 = () => JSON.stringify([ownerKey(capture2().owner), capture2().activeConnectionId, capture2().activeProfile]);
   const current = (token) => mounted.current && token === epoch.current && scope === liveScope2() && validLocalTarget(capture2());
-  useEffect4(() => {
+  useEffect5(() => {
     mounted.current = true;
     let observed = liveScope2();
     const invalidate = () => {
@@ -1554,7 +1949,7 @@ function PreferenceModes({ ctx, capture: capture2, selection, onSelectionChange,
         setFailed(false);
       }
     };
-    const disposers = [host4.state.focusedSessionOwner, host4.state.connectionId, host4.state.profile].map((atom2) => atom2.subscribe(invalidate));
+    const disposers = [host5.state.focusedSessionOwner, host5.state.connectionId, host5.state.profile].map((atom2) => atom2.subscribe(invalidate));
     return () => {
       mounted.current = false;
       epoch.current++;
@@ -1562,7 +1957,7 @@ function PreferenceModes({ ctx, capture: capture2, selection, onSelectionChange,
       for (const dispose of disposers) dispose();
     };
   }, [ctx, capture2]);
-  useEffect4(() => {
+  useEffect5(() => {
     const value = currentState();
     baseline.current = value.commonRaw;
     dirty.current = false;
@@ -1571,7 +1966,7 @@ function PreferenceModes({ ctx, capture: capture2, selection, onSelectionChange,
     setFailed(false);
   }, [scope]);
   const commonRaw = JSON.stringify(first.commonRaw);
-  useEffect4(() => {
+  useEffect5(() => {
     if (dirty.current || pending.current) return;
     const changed = JSON.stringify(baseline.current) !== commonRaw;
     baseline.current = first.commonRaw;
@@ -1595,7 +1990,7 @@ function PreferenceModes({ ctx, capture: capture2, selection, onSelectionChange,
     setSaved(false);
     setFailed(false);
     try {
-      pickRoute(await host4.profileRoutes(), target);
+      pickRoute(await host5.profileRoutes(), target);
       if (!current(token)) return;
       if (!canApply()) throw new Error("busy");
       const next = persistCommonWorkflow(ctx.storage, target.owner.connectionId, before, workflow, () => current(token) && canApply());
@@ -1614,36 +2009,36 @@ function PreferenceModes({ ctx, capture: capture2, selection, onSelectionChange,
   };
   const allowed = validLocalTarget(capture2());
   const source = first.source === "legacy" ? "workflowSourceLegacy" : first.source === "profile" ? "workflowSourceProfile" : first.source === "invalid" ? "workflowSourceInvalid" : "workflowSourceCommon";
-  return jsxs4("section", { "data-smart-dictation-mode-settings": "", style: { display: "grid", gap: 12, minWidth: 0 }, children: [
-    jsx4("h4", { style: { margin: 0, fontSize: 13 }, children: t("workflowHeading") }),
-    jsx4(ModeSelect, { id: uid + "-profile", label: t("profileWorkflow", owner?.profile || t("unknownOwner")), value: selection, disabled: disabled || selectionDisabled || !allowed, onChange: onSelectionChange, inherit: true, t }),
-    jsx4("p", { style: prose3, children: t(source) }),
-    jsx4("p", { style: prose3, children: t("profileWorkflowSaveHelp") }),
-    jsxs4("details", { children: [
-      jsx4("summary", { style: { fontSize: 12, cursor: "pointer" }, children: t("commonWorkflowHeading") }),
-      jsxs4("div", { style: { display: "grid", gap: 8, paddingTop: 10, minWidth: 0 }, children: [
-        jsx4(ModeSelect, { id: uid + "-common", label: t("commonWorkflow"), value: draft, disabled: disabled || busy || !allowed || !first.common.editable, onChange: (value) => {
+  return jsxs5("section", { "data-smart-dictation-mode-settings": "", style: { display: "grid", gap: 12, minWidth: 0 }, children: [
+    jsx5("h4", { style: { margin: 0, fontSize: 13 }, children: t("workflowHeading") }),
+    jsx5(ModeSelect, { id: uid + "-profile", label: t("profileWorkflow", owner?.profile || t("unknownOwner")), value: selection, disabled: disabled || selectionDisabled || !allowed, onChange: onSelectionChange, inherit: true, t }),
+    jsx5("p", { style: prose3, children: t(source) }),
+    jsx5("p", { style: prose3, children: t("profileWorkflowSaveHelp") }),
+    jsxs5("details", { children: [
+      jsx5("summary", { style: { fontSize: 12, cursor: "pointer" }, children: t("commonWorkflowHeading") }),
+      jsxs5("div", { style: { display: "grid", gap: 8, paddingTop: 10, minWidth: 0 }, children: [
+        jsx5(ModeSelect, { id: uid + "-common", label: t("commonWorkflow"), value: draft, disabled: disabled || busy || !allowed || !first.common.editable, onChange: (value) => {
           dirty.current = true;
           setDraft(value);
           setSaved(false);
           setFailed(false);
         }, t }),
-        jsx4("p", { style: prose3, children: t("commonWorkflowHelp") }),
-        jsxs4("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 }, children: [
-          jsx4(Button4, { type: "button", size: "sm", variant: "outline", disabled: disabled || busy || !allowed || !first.common.editable, onClick: () => void save(), children: t(busy ? "commonWorkflowSaving" : "saveCommonWorkflow") }),
-          failed && jsx4(Button4, { type: "button", size: "sm", variant: "ghost", disabled: busy, onClick: reload, children: t("reloadPreferences") })
+        jsx5("p", { style: prose3, children: t("commonWorkflowHelp") }),
+        jsxs5("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 }, children: [
+          jsx5(Button5, { type: "button", size: "sm", variant: "outline", disabled: disabled || busy || !allowed || !first.common.editable, onClick: () => void save(), children: t(busy ? "commonWorkflowSaving" : "saveCommonWorkflow") }),
+          failed && jsx5(Button5, { type: "button", size: "sm", variant: "ghost", disabled: busy, onClick: reload, children: t("reloadPreferences") })
         ] }),
-        saved && jsx4("p", { role: "status", style: prose3, children: t("commonWorkflowSaved") }),
-        (failed || !first.common.editable) && jsx4("p", { role: "status", style: prose3, children: t("preferenceSaveFailed") })
+        saved2 && jsx5("p", { role: "status", style: prose3, children: t("commonWorkflowSaved") }),
+        (failed || !first.common.editable) && jsx5("p", { role: "status", style: prose3, children: t("preferenceSaveFailed") })
       ] })
     ] })
   ] });
 }
 
 // src/profile-preparation.jsx
-import { useEffect as useEffect5, useId as useId3, useRef as useRef5, useState as useState5 } from "react";
-import { jsx as jsx5, jsxs as jsxs5 } from "react/jsx-runtime";
-import { host as host5, useValue as useValue5, usePluginI18n as usePluginI18n5, Button as Button5, Checkbox as Checkbox2 } from "@hermes/plugin-sdk";
+import { useEffect as useEffect6, useId as useId3, useRef as useRef6, useState as useState6 } from "react";
+import { jsx as jsx6, jsxs as jsxs6 } from "react/jsx-runtime";
+import { host as host6, useValue as useValue6, usePluginI18n as usePluginI18n6, Button as Button6, Checkbox as Checkbox2 } from "@hermes/plugin-sdk";
 
 // contracts/readiness-v1.json
 var readiness_v1_default = {
@@ -2086,9 +2481,9 @@ var fail = () => {
 };
 function matchesReadinessSchema(value, name) {
   const budget = { nodes: 0 }, seen = /* @__PURE__ */ new Set();
-  const check = (v, schema, depth = 0) => {
+  const check2 = (v, schema, depth = 0) => {
     if (++budget.nodes > 2048 || depth > 12 || !schema) return false;
-    if (schema.oneOf) return schema.oneOf.filter((s) => check(v, s, depth + 1)).length === 1;
+    if (schema.oneOf) return schema.oneOf.filter((s) => check2(v, s, depth + 1)).length === 1;
     if (Object.hasOwn(schema, "const")) return v === schema.const;
     if (schema.enum) return schema.enum.includes(v);
     if (schema.type === "null") return v === null;
@@ -2100,7 +2495,7 @@ function matchesReadinessSchema(value, name) {
       for (let i = 0; i < v.length; i++) if (!Object.hasOwn(v, i) || !Object.hasOwn(Object.getOwnPropertyDescriptor(v, String(i)), "value")) return false;
       if (schema.uniqueItems && new Set(v).size !== v.length) return false;
       seen.add(v);
-      const ok = v.every((item, i) => schema.prefixItems?.[i] ? check(item, schema.prefixItems[i], depth + 1) : schema.items === false ? false : check(item, schema.items, depth + 1));
+      const ok = v.every((item, i) => schema.prefixItems?.[i] ? check2(item, schema.prefixItems[i], depth + 1) : schema.items === false ? false : check2(item, schema.items, depth + 1));
       seen.delete(v);
       return ok;
     }
@@ -2109,14 +2504,14 @@ function matchesReadinessSchema(value, name) {
       const keys = Reflect.ownKeys(v), properties = schema.properties || {};
       if (keys.length > 64 || keys.some((k) => typeof k !== "string" || !Object.hasOwn(properties, k) || !Object.hasOwn(Object.getOwnPropertyDescriptor(v, k), "value")) || (schema.required || []).some((k) => !Object.hasOwn(v, k))) return false;
       seen.add(v);
-      const ok = keys.every((k) => check(v[k], properties[k], depth + 1));
+      const ok = keys.every((k) => check2(v[k], properties[k], depth + 1));
       seen.delete(v);
       return ok;
     }
     return false;
   };
   try {
-    return check(value, readiness_v1_default.$defs[name]);
+    return check2(value, readiness_v1_default.$defs[name]);
   } catch {
     return false;
   }
@@ -2267,9 +2662,9 @@ function preparationRoutes(routes, target) {
 function nonce2() {
   return Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-async function checkPreparation({ routes, request, selected, target, current, progress, makeNonce = nonce2 }) {
-  if (!validLocalTarget(target) || !Array.isArray(selected) || !selected.length || selected.length > MAX_PREPARATION_PROFILES || new Set(selected).size !== selected.length || !Array.from(selected).every((name) => typeof name === "string" && profileId.test(name))) throw new Error("invalid_preparation_selection");
-  for (const profile of selected.slice()) {
+async function checkPreparation({ routes, request, selected: selected2, target, current, progress, makeNonce = nonce2 }) {
+  if (!validLocalTarget(target) || !Array.isArray(selected2) || !selected2.length || selected2.length > MAX_PREPARATION_PROFILES || new Set(selected2).size !== selected2.length || !Array.from(selected2).every((name) => typeof name === "string" && profileId.test(name))) throw new Error("invalid_preparation_selection");
+  for (const profile of selected2.slice()) {
     if (!current()) return;
     let status = "unverified";
     try {
@@ -2292,19 +2687,19 @@ async function checkPreparation({ routes, request, selected, target, current, pr
 var scopeOf2 = (t) => JSON.stringify([ownerKey(t.owner), t.activeConnectionId, t.activeProfile]);
 var text = { margin: 0, fontSize: 12, lineHeight: 1.65, overflowWrap: "anywhere", minWidth: 0 };
 var actions = { display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 8, minWidth: 0 };
-var button = { whiteSpace: "normal", overflowWrap: "anywhere", height: "auto", minHeight: 30, maxWidth: "100%" };
+var button2 = { whiteSpace: "normal", overflowWrap: "anywhere", height: "auto", minHeight: 30, maxWidth: "100%" };
 var empty = (scope) => ({ scope, names: null, chosen: [], results: {}, phase: "idle" });
 function ProfilePreparation({ capture: capture2 }) {
-  const t = usePluginI18n5(ID), uid = useId3();
-  useValue5(host5.state.focusedSessionOwner);
-  useValue5(host5.state.connectionId);
-  useValue5(host5.state.profile);
+  const t = usePluginI18n6(ID), uid = useId3();
+  useValue6(host6.state.focusedSessionOwner);
+  useValue6(host6.state.connectionId);
+  useValue6(host6.state.profile);
   const source = capture2(), scope = scopeOf2(source), allowed = validLocalTarget(source);
-  const [store, setView] = useState5(() => empty(scope));
+  const [store, setView] = useState6(() => empty(scope));
   const view = store.scope === scope ? store : empty(scope);
-  const job = useRef5({ mounted: false, epoch: 0, busy: false });
+  const job = useRef6({ mounted: false, epoch: 0, busy: false });
   const busy = view.phase === "loading" || view.phase === "checking";
-  useEffect5(() => {
+  useEffect6(() => {
     const a = job.current;
     a.mounted = true;
     let observed = scopeOf2(capture2());
@@ -2316,7 +2711,7 @@ function ProfilePreparation({ capture: capture2 }) {
       a.busy = false;
       setView(empty(next));
     };
-    const off = [host5.state.focusedSessionOwner, host5.state.connectionId, host5.state.profile].map((atom2) => atom2.subscribe(invalidate));
+    const off = [host6.state.focusedSessionOwner, host6.state.connectionId, host6.state.profile].map((atom2) => atom2.subscribe(invalidate));
     return () => {
       a.mounted = false;
       a.epoch++;
@@ -2334,13 +2729,13 @@ function ProfilePreparation({ capture: capture2 }) {
     setView({ ...view, phase: kind === "load" ? "loading" : "checking", results: {} });
     try {
       if (kind === "load") {
-        const names = preparationRoutes(await host5.profileRoutes(), source).map((route) => route.profile);
+        const names = preparationRoutes(await host6.profileRoutes(), source).map((route) => route.profile);
         if (!current()) return;
         setView({ ...empty(scope), names, chosen: view.names ? chosen.filter((name) => names.includes(name)) : names });
       } else {
         await checkPreparation({
-          routes: () => host5.profileRoutes(),
-          request: (...args) => host5.requestProfile(...args),
+          routes: () => host6.profileRoutes(),
+          request: (...args) => host6.requestProfile(...args),
           selected: chosen,
           target: source,
           current,
@@ -2358,63 +2753,63 @@ function ProfilePreparation({ capture: capture2 }) {
     if (job.current.busy || !allowed || scopeOf2(capture2()) !== scope) return;
     setView({ ...view, chosen, results: {}, phase: "idle" });
   };
-  return jsxs5("section", { "data-smart-dictation-profile-preparation": "", style: { display: "grid", gap: 10, minWidth: 0, padding: 12, border: "1px solid var(--ui-stroke-secondary)", borderRadius: 8 }, children: [
-    jsx5("h3", { style: { margin: 0, fontSize: 15 }, children: t("profilePrepHeading") }),
-    jsx5("p", { style: text, children: t("profilePrepHelp") }),
-    jsxs5("div", { style: actions, children: [
-      jsx5(Button5, { type: "button", size: "sm", variant: "outline", style: button, disabled: !allowed || busy, onClick: () => {
+  return jsxs6("section", { "data-smart-dictation-profile-preparation": "", style: { display: "grid", gap: 10, minWidth: 0, padding: 12, border: "1px solid var(--ui-stroke-secondary)", borderRadius: 8 }, children: [
+    jsx6("h3", { style: { margin: 0, fontSize: 15 }, children: t("profilePrepHeading") }),
+    jsx6("p", { style: text, children: t("profilePrepHelp") }),
+    jsxs6("div", { style: actions, children: [
+      jsx6(Button6, { type: "button", size: "sm", variant: "outline", style: button2, disabled: !allowed || busy, onClick: () => {
         void start("load");
       }, children: t(view.names ? "setupRefresh" : "profilePrepLoad") }),
-      jsx5(Button5, { type: "button", size: "sm", variant: "outline", style: button, onClick: () => {
-        if (job.current.mounted && scopeOf2(capture2()) === scope) host5.navigate(PLUGINS_PAGE);
+      jsx6(Button6, { type: "button", size: "sm", variant: "outline", style: button2, onClick: () => {
+        if (job.current.mounted && scopeOf2(capture2()) === scope) host6.navigate(PLUGINS_PAGE);
       }, children: t("profilePrepManage") })
     ] }),
-    view.names?.length > 0 && jsxs5("fieldset", { style: { margin: 0, padding: 8, border: "1px solid var(--ui-stroke-secondary)", borderRadius: 6, minWidth: 0 }, children: [
-      jsx5("legend", { style: text, children: t("profilePrepTargets") }),
-      jsx5("div", { style: { display: "grid", maxHeight: 220, overflowY: "auto", gap: 8, minWidth: 0 }, children: view.names.map((name, index) => jsxs5("div", { style: { display: "grid", gap: 2, minWidth: 0 }, children: [
-        jsxs5("label", { htmlFor: `${uid}-${index}`, style: { ...text, display: "flex", gap: 8, alignItems: "flex-start" }, children: [
-          jsx5(Checkbox2, { id: `${uid}-${index}`, checked: view.chosen.includes(name), disabled: busy, style: { flexShrink: 0, marginTop: 2 }, onCheckedChange: (on) => select(on === true ? [.../* @__PURE__ */ new Set([...view.chosen, name])] : view.chosen.filter((value) => value !== name)) }),
-          jsx5("span", { style: { minWidth: 0, overflowWrap: "anywhere" }, children: name })
+    view.names?.length > 0 && jsxs6("fieldset", { style: { margin: 0, padding: 8, border: "1px solid var(--ui-stroke-secondary)", borderRadius: 6, minWidth: 0 }, children: [
+      jsx6("legend", { style: text, children: t("profilePrepTargets") }),
+      jsx6("div", { style: { display: "grid", maxHeight: 220, overflowY: "auto", gap: 8, minWidth: 0 }, children: view.names.map((name, index) => jsxs6("div", { style: { display: "grid", gap: 2, minWidth: 0 }, children: [
+        jsxs6("label", { htmlFor: `${uid}-${index}`, style: { ...text, display: "flex", gap: 8, alignItems: "flex-start" }, children: [
+          jsx6(Checkbox2, { id: `${uid}-${index}`, checked: view.chosen.includes(name), disabled: busy, style: { flexShrink: 0, marginTop: 2 }, onCheckedChange: (on) => select(on === true ? [.../* @__PURE__ */ new Set([...view.chosen, name])] : view.chosen.filter((value) => value !== name)) }),
+          jsx6("span", { style: { minWidth: 0, overflowWrap: "anywhere" }, children: name })
         ] }),
-        Object.hasOwn(view.results, name) && jsx5("span", { style: { ...text, marginInlineStart: 24 }, children: t("profilePrep_" + view.results[name]) })
+        Object.hasOwn(view.results, name) && jsx6("span", { style: { ...text, marginInlineStart: 24 }, children: t("profilePrep_" + view.results[name]) })
       ] }, name)) }),
-      jsxs5("div", { style: { ...actions, marginTop: 8 }, children: [
-        jsx5(Button5, { type: "button", size: "sm", variant: "ghost", style: button, disabled: busy, onClick: () => select(view.names.slice()), children: t("setupSelectAll") }),
-        jsx5(Button5, { type: "button", size: "sm", variant: "ghost", style: button, disabled: busy, onClick: () => select([]), children: t("setupClear") }),
-        jsx5(Button5, { type: "button", size: "sm", style: button, disabled: busy || !view.chosen.length || !allowed, onClick: () => {
+      jsxs6("div", { style: { ...actions, marginTop: 8 }, children: [
+        jsx6(Button6, { type: "button", size: "sm", variant: "ghost", style: button2, disabled: busy, onClick: () => select(view.names.slice()), children: t("setupSelectAll") }),
+        jsx6(Button6, { type: "button", size: "sm", variant: "ghost", style: button2, disabled: busy, onClick: () => select([]), children: t("setupClear") }),
+        jsx6(Button6, { type: "button", size: "sm", style: button2, disabled: busy || !view.chosen.length || !allowed, onClick: () => {
           void start("check");
         }, children: t("profilePrepCheck", view.chosen.length) })
       ] })
     ] }),
-    !allowed && jsx5("p", { style: text, children: t("profilePrepLocalOnly") }),
-    view.phase !== "idle" && jsx5("p", { role: "status", style: text, children: t("profilePrep_" + view.phase) })
+    !allowed && jsx6("p", { style: text, children: t("profilePrepLocalOnly") }),
+    view.phase !== "idle" && jsx6("p", { role: "status", style: text, children: t("profilePrep_" + view.phase) })
   ] });
 }
 
 // src/readiness-ui.jsx
-import { useSyncExternalStore } from "react";
-import { jsx as jsx6, jsxs as jsxs6 } from "react/jsx-runtime";
-import { Button as Button6, usePluginI18n as usePluginI18n6 } from "@hermes/plugin-sdk";
+import { useSyncExternalStore as useSyncExternalStore2 } from "react";
+import { jsx as jsx7, jsxs as jsxs7 } from "react/jsx-runtime";
+import { Button as Button7, usePluginI18n as usePluginI18n7 } from "@hermes/plugin-sdk";
 var prose4 = { fontSize: 12, lineHeight: 1.65, color: "var(--ui-text-tertiary)", margin: 0, overflowWrap: "anywhere" };
 function ReadinessStatus({ probe }) {
-  const t = usePluginI18n6(ID);
-  const state = useSyncExternalStore((fn) => probe.subscribe(fn), () => probe.state, () => probe.state);
-  return jsxs6("section", { "data-smart-dictation-readiness": "", "aria-label": t("readinessHeading"), style: { display: "grid", gap: 8, minWidth: 0 }, children: [
-    jsx6("h4", { style: { fontSize: 13, fontWeight: 600, margin: 0 }, children: t("readinessHeading") }),
-    jsx6("p", { style: prose4, children: t("readinessOwner", state.profile || t("unknownOwner")) }),
-    jsx6("p", { style: prose4, children: t("readinessHelp") }),
-    jsx6(Button6, { type: "button", size: "sm", variant: "outline", disabled: !state.allowed || state.phase === "checking", onClick: () => {
+  const t = usePluginI18n7(ID);
+  const state = useSyncExternalStore2((fn) => probe.subscribe(fn), () => probe.state, () => probe.state);
+  return jsxs7("section", { "data-smart-dictation-readiness": "", "aria-label": t("readinessHeading"), style: { display: "grid", gap: 8, minWidth: 0 }, children: [
+    jsx7("h4", { style: { fontSize: 13, fontWeight: 600, margin: 0 }, children: t("readinessHeading") }),
+    jsx7("p", { style: prose4, children: t("readinessOwner", state.profile || t("unknownOwner")) }),
+    jsx7("p", { style: prose4, children: t("readinessHelp") }),
+    jsx7(Button7, { type: "button", size: "sm", variant: "outline", disabled: !state.allowed || state.phase === "checking", onClick: () => {
       void probe.check();
     }, style: { whiteSpace: "normal", height: "auto", minHeight: 30 }, children: t(state.phase === "checking" ? "readinessChecking" : "readinessCheck") }),
-    !state.allowed && jsx6("p", { style: prose4, children: t("nativeStatusLocalChat") }),
-    state.phase === "idle" && jsx6("p", { style: prose4, children: t("readinessNotChecked") }),
-    state.phase === "unverified" && jsx6("p", { role: "status", style: prose4, children: t("readinessUnavailable") }),
-    state.value && jsxs6("div", { role: "status", style: { display: "grid", gap: 5, minWidth: 0 }, children: [
-      ...readinessRows(state.value).map((key) => jsx6("p", { style: prose4, children: t(key) }, key)),
-      jsx6("p", { style: prose4, children: t("readinessSeparateConsent") }),
-      jsxs6("details", { children: [
-        jsx6("summary", { style: { fontSize: 12, cursor: "pointer", overflowWrap: "anywhere" }, children: t("readinessLimitsHeading") }),
-        jsx6("p", { style: { ...prose4, marginTop: 6 }, children: t("readinessLimits") })
+    !state.allowed && jsx7("p", { style: prose4, children: t("nativeStatusLocalChat") }),
+    state.phase === "idle" && jsx7("p", { style: prose4, children: t("readinessNotChecked") }),
+    state.phase === "unverified" && jsx7("p", { role: "status", style: prose4, children: t("readinessUnavailable") }),
+    state.value && jsxs7("div", { role: "status", style: { display: "grid", gap: 5, minWidth: 0 }, children: [
+      ...readinessRows(state.value).map((key) => jsx7("p", { style: prose4, children: t(key) }, key)),
+      jsx7("p", { style: prose4, children: t("readinessSeparateConsent") }),
+      jsxs7("details", { children: [
+        jsx7("summary", { style: { fontSize: 12, cursor: "pointer", overflowWrap: "anywhere" }, children: t("readinessLimitsHeading") }),
+        jsx7("p", { style: { ...prose4, marginTop: 6 }, children: t("readinessLimits") })
       ] })
     ] })
   ] });
@@ -2425,9 +2820,9 @@ var compactMicStyle = { width: 28, minWidth: 28, height: 28, padding: 0, flexShr
 var compactArrowStyle = { width: 20, minWidth: 20, height: 28, padding: 0, flexShrink: 0 };
 
 // src/contextual-profiles.jsx
-import { useEffect as useEffect6, useRef as useRef6, useState as useState6 } from "react";
-import { jsx as jsx7, jsxs as jsxs7 } from "react/jsx-runtime";
-import { host as host6, useValue as useValue6, usePluginI18n as usePluginI18n7, Button as Button7 } from "@hermes/plugin-sdk";
+import { useEffect as useEffect7, useRef as useRef7, useState as useState7 } from "react";
+import { jsx as jsx8, jsxs as jsxs8 } from "react/jsx-runtime";
+import { host as host7, useValue as useValue7, usePluginI18n as usePluginI18n8, Button as Button8 } from "@hermes/plugin-sdk";
 
 // src/contextual-profiles.mjs
 var record3 = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -2444,21 +2839,21 @@ function contextualPlan(storage, connectionId, profiles) {
 }
 function applyContextualPlan(storage, plan, valid) {
   const result = [];
-  const check = () => {
+  const check2 = () => {
     if (!valid()) throw new Error("source_changed");
   };
-  const unchanged = (row) => encoded(storage.get(row.key, void 0)) === row.before;
-  check();
-  if (plan.some((row) => !unchanged(row))) throw new Error("preferences_changed");
+  const unchanged = (row2) => encoded(storage.get(row2.key, void 0)) === row2.before;
+  check2();
+  if (plan.some((row2) => !unchanged(row2))) throw new Error("preferences_changed");
   try {
-    for (const row of plan) {
-      check();
-      if (!unchanged(row)) throw new Error("preferences_changed");
-      const already = row.before === encoded(row.next);
-      if (!already) storage.set(row.key, row.next);
-      const saved = storage.get(row.key, void 0);
-      if (encoded(saved) !== encoded(row.next)) throw new Error("save_failed");
-      result.push({ profile: row.profile, enabled: saved.workflow === "contextual", preserved: true, changed: !already });
+    for (const row2 of plan) {
+      check2();
+      if (!unchanged(row2)) throw new Error("preferences_changed");
+      const already = row2.before === encoded(row2.next);
+      if (!already) storage.set(row2.key, row2.next);
+      const saved2 = storage.get(row2.key, void 0);
+      if (encoded(saved2) !== encoded(row2.next)) throw new Error("save_failed");
+      result.push({ profile: row2.profile, enabled: saved2.workflow === "contextual", preserved: true, changed: !already });
     }
     return result;
   } catch (error) {
@@ -2469,14 +2864,14 @@ function applyContextualPlan(storage, plan, valid) {
 
 // src/contextual-profiles.jsx
 var text2 = { fontSize: 12, lineHeight: 1.65, margin: 0, color: "var(--ui-text-tertiary)", overflowWrap: "anywhere" };
-var button2 = { whiteSpace: "normal", height: "auto", minHeight: 30, maxWidth: "100%" };
-var stamp = () => JSON.stringify([host6.state.connectionId.get(), host6.state.profile.get(), ownerKey(host6.state.focusedSessionOwner.get())]);
+var button3 = { whiteSpace: "normal", height: "auto", minHeight: 30, maxWidth: "100%" };
+var stamp = () => JSON.stringify([host7.state.connectionId.get(), host7.state.profile.get(), ownerKey(host7.state.focusedSessionOwner.get())]);
 function ContextualProfiles({ ctx, capture: capture2, canApply, onChanged }) {
-  const t = usePluginI18n7(ID), connection = useValue6(host6.state.connectionId), profile = useValue6(host6.state.profile), owner = useValue6(host6.state.focusedSessionOwner);
-  const scope = JSON.stringify([connection, profile, ownerKey(owner)]), epoch = useRef6(0), mounted = useRef6(false), pending = useRef6(false);
-  const [view, setView] = useState6({ scope: "", plan: [], results: [], busy: false, error: false });
+  const t = usePluginI18n8(ID), connection = useValue7(host7.state.connectionId), profile = useValue7(host7.state.profile), owner = useValue7(host7.state.focusedSessionOwner);
+  const scope = JSON.stringify([connection, profile, ownerKey(owner)]), epoch = useRef7(0), mounted = useRef7(false), pending = useRef7(false);
+  const [view, setView] = useState7({ scope: "", plan: [], results: [], busy: false, error: false });
   const allowed = validLocalTarget(capture2()), current = view.scope === scope, plan = current ? view.plan : [], results = current ? view.results : [];
-  useEffect6(() => {
+  useEffect7(() => {
     mounted.current = true;
     let observed = stamp();
     const invalidate = () => {
@@ -2487,7 +2882,7 @@ function ContextualProfiles({ ctx, capture: capture2, canApply, onChanged }) {
       pending.current = false;
       setView({ scope: "", plan: [], results: [], busy: false, error: false });
     };
-    const disposers = [host6.state.connectionId, host6.state.profile, host6.state.focusedSessionOwner].map((a) => a.subscribe(invalidate));
+    const disposers = [host7.state.connectionId, host7.state.profile, host7.state.focusedSessionOwner].map((a) => a.subscribe(invalidate));
     return () => {
       mounted.current = false;
       epoch.current++;
@@ -2502,7 +2897,7 @@ function ContextualProfiles({ ctx, capture: capture2, canApply, onChanged }) {
     pending.current = true;
     setView({ scope, plan: [], results: [], busy: true, error: false });
     try {
-      const routes = await host6.profileRoutes();
+      const routes = await host7.profileRoutes();
       if (!valid(token)) return;
       pickRoute(routes, capture2());
       const names = setupProfiles(routes, connection);
@@ -2521,11 +2916,11 @@ function ContextualProfiles({ ctx, capture: capture2, canApply, onChanged }) {
     let changed = [];
     setView((v) => ({ ...v, busy: true, error: false }));
     try {
-      const routes = await host6.profileRoutes();
+      const routes = await host7.profileRoutes();
       if (!valid(token) || !canApply()) return;
       pickRoute(routes, capture2());
       const available = setupProfiles(routes, connection);
-      if (plan.some((row) => !available.includes(row.profile))) throw new Error("targets_changed");
+      if (plan.some((row2) => !available.includes(row2.profile))) throw new Error("targets_changed");
       changed = applyContextualPlan(ctx.storage, plan, () => valid(token) && canApply());
       if (valid(token)) setView({ scope, plan: [], results: changed, busy: false, error: false });
     } catch (error) {
@@ -2539,23 +2934,23 @@ function ContextualProfiles({ ctx, capture: capture2, canApply, onChanged }) {
       if (changed.length) onChanged(changed, valid(token));
     }
   };
-  return jsxs7("details", { "data-smart-dictation-contextual-profiles": "", children: [
-    jsx7("summary", { style: { fontSize: 13, cursor: "pointer" }, children: t("contextBatchTitle") }),
-    jsxs7("div", { style: { display: "grid", gap: 8, paddingBlock: 10, minWidth: 0 }, children: [
-      jsx7("p", { style: text2, children: t("contextBatchHelp") }),
-      jsx7("p", { style: text2, children: t("contextBatchSource", owner?.profile || "\u2014") }),
-      jsx7(Button7, { type: "button", size: "sm", variant: "outline", style: button2, disabled: !allowed || view.busy, onClick: () => {
+  return jsxs8("details", { "data-smart-dictation-contextual-profiles": "", children: [
+    jsx8("summary", { style: { fontSize: 13, cursor: "pointer" }, children: t("contextBatchTitle") }),
+    jsxs8("div", { style: { display: "grid", gap: 8, paddingBlock: 10, minWidth: 0 }, children: [
+      jsx8("p", { style: text2, children: t("contextBatchHelp") }),
+      jsx8("p", { style: text2, children: t("contextBatchSource", owner?.profile || "\u2014") }),
+      jsx8(Button8, { type: "button", size: "sm", variant: "outline", style: button3, disabled: !allowed || view.busy, onClick: () => {
         void load();
       }, children: t("contextBatchLoad") }),
-      plan.length > 0 && jsx7("p", { style: text2, children: t("contextBatchTargets", plan.map((p) => p.profile).join(", ")) }),
-      plan.length > 0 && jsx7(Button7, { type: "button", size: "sm", style: button2, disabled: view.busy || !canApply(), onClick: () => {
+      plan.length > 0 && jsx8("p", { style: text2, children: t("contextBatchTargets", plan.map((p) => p.profile).join(", ")) }),
+      plan.length > 0 && jsx8(Button8, { type: "button", size: "sm", style: button3, disabled: view.busy || !canApply(), onClick: () => {
         void apply();
       }, "data-contextual-enable-all": "", children: t("contextBatchEnable", plan.length) }),
-      results.length > 0 && jsxs7("div", { role: "status", "data-contextual-batch-result": "", style: { display: "grid", gap: 4 }, children: [
-        jsx7("p", { style: text2, children: t("contextBatchDone", results.length) }),
-        ...results.map((row) => jsx7("p", { style: text2, "data-contextual-profile": row.profile, children: row.profile + " \xB7 ON" }, row.profile))
+      results.length > 0 && jsxs8("div", { role: "status", "data-contextual-batch-result": "", style: { display: "grid", gap: 4 }, children: [
+        jsx8("p", { style: text2, children: t("contextBatchDone", results.length) }),
+        ...results.map((row2) => jsx8("p", { style: text2, "data-contextual-profile": row2.profile, children: row2.profile + " \xB7 ON" }, row2.profile))
       ] }),
-      view.error && jsx7("p", { role: "status", style: text2, children: t("contextBatchError") })
+      view.error && jsx8("p", { role: "status", style: text2, children: t("contextBatchError") })
     ] })
   ] });
 }
@@ -2570,8 +2965,8 @@ var active = (s) => ["preparing", "ready", "recording", "transcribing", "correct
 var sectionStyle = { display: "grid", gap: 12, minWidth: 0 };
 var proseStyle = { fontSize: 12, lineHeight: 1.65, margin: 0, color: muted, overflowWrap: "anywhere" };
 function capture() {
-  const owner = host7.state.focusedSessionOwner?.get();
-  return { owner: owner ? { ...owner } : null, runtimeId: host7.state.focusedSessionId?.get() || null, storedId: host7.state.focusedStoredSessionId?.get() || null, activeConnectionId: host7.state.connectionId.get(), activeProfile: host7.state.profile.get(), busy: host7.state.busy.get() };
+  const owner = host8.state.focusedSessionOwner?.get();
+  return { owner: owner ? { ...owner } : null, runtimeId: host8.state.focusedSessionId?.get() || null, storedId: host8.state.focusedStoredSessionId?.get() || null, activeConnectionId: host8.state.connectionId.get(), activeProfile: host8.state.profile.get(), busy: host8.state.busy.get() };
 }
 function configFor(owner) {
   return preferenceState(app.ctx.storage, owner).cfg;
@@ -2581,37 +2976,41 @@ function startRecording() {
 }
 function openSettings(runtime, advanced = false) {
   if (app !== runtime) return;
-  host7.navigate(pluginSettingsHref(ID + ":settings", advanced ? "advanced" : void 0));
+  host8.navigate(pluginSettingsHref(ID + ":settings", advanced ? "advanced" : void 0));
+}
+function Advanced() {
+  const owner = useValue8(host8.state.focusedSessionOwner), t = usePluginI18n9(ID);
+  return nonLocal(owner) ? jsx9(Notice, { children: t("cloudNotice") }) : jsx9(ContextualPanel, {});
 }
 function useController() {
   const controller = app.controller;
-  return useSyncExternalStore2((fn) => controller.subscribe(fn), () => controller.state, () => controller.state);
+  return useSyncExternalStore3((fn) => controller.subscribe(fn), () => controller.state, () => controller.state);
 }
 function Notice({ children }) {
-  return jsx8("p", { style: { ...proseStyle, padding: "9px 10px", border: `1px solid ${line}`, borderRadius: 7 }, children });
+  return jsx9("p", { style: { ...proseStyle, padding: "9px 10px", border: `1px solid ${line}`, borderRadius: 7 }, children });
 }
-function CheckRow({ id: id2, title, description, checked, onChange, disabled }) {
-  return jsxs8("label", { htmlFor: id2, style: { display: "flex", alignItems: "flex-start", gap: 10, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.6 : 1, minWidth: 0 }, children: [
-    jsx8(Checkbox3, { id: id2, checked, disabled, onCheckedChange: (v) => onChange(v === true), style: { marginTop: 3, flexShrink: 0 } }),
-    jsxs8("span", { style: { minWidth: 0, flex: 1 }, children: [jsx8("span", { style: { display: "block", fontSize: 13, fontWeight: 500 }, children: title }), jsx8("span", { style: { ...proseStyle, display: "block" }, children: description })] })
+function CheckRow({ id: id3, title, description, checked, onChange, disabled }) {
+  return jsxs9("label", { htmlFor: id3, style: { display: "flex", alignItems: "flex-start", gap: 10, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.6 : 1, minWidth: 0 }, children: [
+    jsx9(Checkbox3, { id: id3, checked, disabled, onCheckedChange: (v) => onChange(v === true), style: { marginTop: 3, flexShrink: 0 } }),
+    jsxs9("span", { style: { minWidth: 0, flex: 1 }, children: [jsx9("span", { style: { display: "block", fontSize: 13, fontWeight: 500 }, children: title }), jsx9("span", { style: { ...proseStyle, display: "block" }, children: description })] })
   ] });
 }
 function SettingsForm({ showSetup = true } = {}) {
-  const t = usePluginI18n8(ID);
-  useValue7(preferencesVersion);
+  const t = usePluginI18n9(ID);
+  useValue8(preferencesVersion);
   const operation = useController();
-  const owner = useValue7(host7.state.focusedSessionOwner);
-  useValue7(host7.state.connectionId);
-  useValue7(host7.state.profile);
+  const owner = useValue8(host8.state.focusedSessionOwner);
+  useValue8(host8.state.connectionId);
+  useValue8(host8.state.profile);
   const key = ownerKey(owner);
   const stored = preferenceState(app.ctx.storage, owner);
-  const [draft, setDraft] = useState7(() => configFor(owner));
-  const [selection, setSelection] = useState7(stored.selection);
-  const intent = useRef7("keep"), baseline = useRef7(stored.raw);
-  const [loadedKey, setLoadedKey] = useState7(key);
-  const [saved, setSaved] = useState7(false);
-  const [saveFailed, setSaveFailed] = useState7(false);
-  useEffect7(() => {
+  const [draft, setDraft] = useState8(() => configFor(owner));
+  const [selection, setSelection] = useState8(stored.selection);
+  const intent = useRef8("keep"), baseline = useRef8(stored.raw);
+  const [loadedKey, setLoadedKey] = useState8(key);
+  const [saved2, setSaved] = useState8(false);
+  const [saveFailed, setSaveFailed] = useState8(false);
+  useEffect8(() => {
     const state = preferenceState(app.ctx.storage, owner);
     setDraft(state.cfg);
     setSelection(state.selection);
@@ -2621,7 +3020,7 @@ function SettingsForm({ showSetup = true } = {}) {
     setSaved(false);
     setSaveFailed(false);
   }, [key]);
-  useEffect7(() => {
+  useEffect8(() => {
     if (selection === "inherit") setDraft((value) => value.workflow === stored.common.workflow ? value : { ...value, workflow: stored.common.workflow });
   }, [stored.common.workflow, selection, key]);
   const allowed = loadedKey === key && validLocalTarget(capture()) && stored.editable;
@@ -2663,7 +3062,7 @@ function SettingsForm({ showSetup = true } = {}) {
   };
   const modeBatchChanged = (rows, current) => {
     preferencesVersion.set(preferencesVersion.get() + 1);
-    if (!current || !rows.some((row) => row.enabled === true && row.profile === capture().owner?.profile)) return;
+    if (!current || !rows.some((row2) => row2.enabled === true && row2.profile === capture().owner?.profile)) return;
     baseline.current = { ...baseline.current || {}, workflow: "contextual" };
     setSelection("contextual");
     intent.current = "keep";
@@ -2676,147 +3075,153 @@ function SettingsForm({ showSetup = true } = {}) {
     ["includeTitle", t("contextTitleLabel"), t("contextTitleHelp")],
     ["includeHistory", t("contextHistory"), t("contextHistoryHelp")]
   ];
-  return jsxs8("div", { className: "smart-dictation-settings", style: sectionStyle, children: [
-    jsx8(PreferenceModes, { ctx: app.ctx, capture, selection, onSelectionChange: selectMode, disabled: operationBusy, selectionDisabled: !allowed, canApply: () => !active(app.controller.state) && !app.controller.state.pending, onCommonChanged: () => {
+  return jsxs9("div", { className: "smart-dictation-settings", style: sectionStyle, children: [
+    jsx9(PreferenceModes, { ctx: app.ctx, capture, selection, onSelectionChange: selectMode, disabled: operationBusy, selectionDisabled: !allowed, canApply: () => !active(app.controller.state) && !app.controller.state.pending, onCommonChanged: () => {
       preferencesVersion.set(preferencesVersion.get() + 1);
       if (selection === "inherit") setDraft((value) => ({ ...value, workflow: preferenceState(app.ctx.storage, capture().owner).common.workflow }));
     } }),
-    showSetup && jsxs8("section", { "data-smart-dictation-core-voice": "", style: { ...sectionStyle, padding: 12, border: `1px solid ${line}`, borderRadius: 8 }, children: [
-      jsx8("h3", { style: { margin: 0, fontSize: 15 }, children: t(configFor(owner).workflow === "contextual" ? "contextVoiceHeading" : "coreVoiceHeading") }),
-      jsx8("p", { style: proseStyle, children: t(configFor(owner).workflow === "contextual" ? "contextVoiceUsage" : "coreVoiceUsage") }),
-      jsx8("p", { style: proseStyle, children: t("coreVoiceConversation") }),
-      jsx8("p", { style: proseStyle, children: t("coreVoiceScope", owner?.profile || t("unknownOwner")) }),
-      jsx8(ReadinessStatus, { probe: app.readiness }),
-      jsxs8("details", { children: [jsx8("summary", { style: { fontSize: 12, cursor: "pointer" }, children: t("readinessLegacyDetails") }), jsx8(NativeStatus, { capture, backend: app.backend })] }),
-      jsx8("p", { style: proseStyle, children: t("coreVoiceConsent") })
+    nonLocal(owner) && jsx9(Notice, { children: t("cloudNotice") }),
+    showSetup && !nonLocal(owner) && jsxs9("section", { "data-smart-dictation-core-voice": "", style: { ...sectionStyle, padding: 12, border: `1px solid ${line}`, borderRadius: 8 }, children: [
+      jsx9("h3", { style: { margin: 0, fontSize: 15 }, children: t(configFor(owner).workflow === "contextual" ? "contextVoiceHeading" : "coreVoiceHeading") }),
+      jsx9("p", { style: proseStyle, children: t(configFor(owner).workflow === "contextual" ? "contextVoiceUsage" : "coreVoiceUsage") }),
+      jsx9("p", { style: proseStyle, children: t("coreVoiceConversation") }),
+      jsx9("p", { style: proseStyle, children: t("coreVoiceScope", owner?.profile || t("unknownOwner")) }),
+      jsx9(ReadinessStatus, { probe: app.readiness }),
+      jsxs9("details", { children: [jsx9("summary", { style: { fontSize: 12, cursor: "pointer" }, children: t("readinessLegacyDetails") }), jsx9(NativeStatus, { capture, backend: app.backend })] }),
+      jsx9("p", { style: proseStyle, children: t("coreVoiceConsent") })
     ] }),
-    showSetup && jsx8(ProfilePreparation, { capture }),
-    showSetup && jsxs8("details", { children: [jsx8("summary", { style: { fontSize: 12, cursor: "pointer" }, children: t("existingWorkflowOverrides") }), jsx8(ContextualProfiles, { ctx: app.ctx, capture, canApply: () => !active(app.controller.state) && !app.controller.state.pending, onChanged: modeBatchChanged })] }),
-    showSetup && jsxs8("details", { children: [jsx8("summary", { style: { fontSize: 13, cursor: "pointer" }, children: t("setupMore") }), jsx8(SetupGuide, { ctx: app.ctx, settingsPage: true, native: true })] }),
-    jsx8("p", { style: proseStyle, children: t("scope", owner?.profile || t("unknownOwner")) }),
-    !allowed && jsx8(Notice, { children: t("localOnly") }),
-    draft.workflow === "native" && jsx8("p", { style: proseStyle, children: t("nativeLimits") }),
-    jsx8(ModelSettings, { capture }),
-    showSetup && jsx8(Button8, { type: "button", size: "sm", variant: "outline", onClick: () => openSettings(app, true), children: t("openAdvanced") }),
-    jsxs8("details", { open: draft.workflow === "contextual", children: [
-      jsx8("summary", { style: { fontSize: 13, cursor: "pointer" }, children: t("contextPreferences") }),
-      jsx8("p", { style: { ...proseStyle, marginBlock: 8 }, children: t("contextPreferencesHelp") }),
-      jsx8(CheckRow, { id: "sd-start-on-click", title: t("startOnClick"), description: t("startOnClickHelp"), checked: draft.startOnClick, disabled: !allowed, onChange: (v) => update("startOnClick", v) }),
-      ...checks.map(([name, title, description]) => jsx8(CheckRow, { id: `sd-${name}`, title, description, checked: draft[name], disabled: !allowed, onChange: (v) => update(name, v) }, name)),
-      draft.includeInstructions && jsx8(Textarea2, { "aria-label": t("contextInstructions"), value: draft.instructions, maxLength: 2e3, disabled: !allowed, rows: 4, onChange: (e) => update("instructions", e.target.value), style: { width: "100%", minWidth: 0, resize: "vertical", fontSize: 12, lineHeight: 1.6 } }),
-      draft.includeHistory && jsxs8("div", { style: { display: "grid", gap: 6 }, children: [
-        jsx8("label", { htmlFor: "sd-history-count", style: { fontSize: 12 }, children: t("historyCount") }),
-        jsx8(Input, { id: "sd-history-count", type: "number", min: 1, max: 5, value: draft.historyTurns, disabled: !allowed, onChange: (e) => update("historyTurns", e.target.value), style: { width: 100 } }),
-        jsx8("p", { style: proseStyle, children: t("historyCost") })
+    showSetup && jsx9(ProfilePreparation, { capture }),
+    showSetup && jsxs9("details", { children: [jsx9("summary", { style: { fontSize: 12, cursor: "pointer" }, children: t("existingWorkflowOverrides") }), jsx9(ContextualProfiles, { ctx: app.ctx, capture, canApply: () => !active(app.controller.state) && !app.controller.state.pending, onChanged: modeBatchChanged })] }),
+    showSetup && jsxs9("details", { children: [jsx9("summary", { style: { fontSize: 13, cursor: "pointer" }, children: t("setupMore") }), jsx9(SetupGuide, { ctx: app.ctx, settingsPage: true, native: true })] }),
+    jsx9("p", { style: proseStyle, children: t("scope", owner?.profile || t("unknownOwner")) }),
+    !allowed && jsx9(Notice, { children: t("localOnly") }),
+    draft.workflow === "native" && jsx9("p", { style: proseStyle, children: t("nativeLimits") }),
+    jsx9(ModelSettings, { capture }),
+    showSetup && jsx9(Button9, { type: "button", size: "sm", variant: "outline", onClick: () => openSettings(app, true), children: t("openAdvanced") }),
+    jsxs9("details", { open: draft.workflow === "contextual", children: [
+      jsx9("summary", { style: { fontSize: 13, cursor: "pointer" }, children: t("contextPreferences") }),
+      jsx9("p", { style: { ...proseStyle, marginBlock: 8 }, children: t("contextPreferencesHelp") }),
+      jsx9(CheckRow, { id: "sd-start-on-click", title: t("startOnClick"), description: t("startOnClickHelp"), checked: draft.startOnClick, disabled: !allowed, onChange: (v) => update("startOnClick", v) }),
+      ...checks.map(([name, title, description]) => jsx9(CheckRow, { id: `sd-${name}`, title, description, checked: draft[name], disabled: !allowed, onChange: (v) => update(name, v) }, name)),
+      draft.includeInstructions && jsx9(Textarea3, { "aria-label": t("contextInstructions"), value: draft.instructions, maxLength: 2e3, disabled: !allowed, rows: 4, onChange: (e) => update("instructions", e.target.value), style: { width: "100%", minWidth: 0, resize: "vertical", fontSize: 12, lineHeight: 1.6 } }),
+      draft.includeHistory && jsxs9("div", { style: { display: "grid", gap: 6 }, children: [
+        jsx9("label", { htmlFor: "sd-history-count", style: { fontSize: 12 }, children: t("historyCount") }),
+        jsx9(Input, { id: "sd-history-count", type: "number", min: 1, max: 5, value: draft.historyTurns, disabled: !allowed, onChange: (e) => update("historyTurns", e.target.value), style: { width: 100 } }),
+        jsx9("p", { style: proseStyle, children: t("historyCost") })
       ] }),
-      jsx8(CheckRow, { id: "sd-auto", title: t("autoInsert"), description: t("autoInsertHelp"), checked: draft.autoInsert, disabled: !allowed, onChange: (v) => update("autoInsert", v) }),
-      jsxs8("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }, children: [jsx8("label", { htmlFor: "sd-timeout", style: { fontSize: 12 }, children: t("timeout") }), jsx8(Input, { id: "sd-timeout", type: "number", min: 5, max: 60, value: draft.timeoutSeconds, disabled: !allowed, onChange: (e) => update("timeoutSeconds", e.target.value), style: { width: 85 } })] })
+      jsx9(CheckRow, { id: "sd-auto", title: t("autoInsert"), description: t("autoInsertHelp"), checked: draft.autoInsert, disabled: !allowed, onChange: (v) => update("autoInsert", v) }),
+      jsxs9("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }, children: [jsx9("label", { htmlFor: "sd-timeout", style: { fontSize: 12 }, children: t("timeout") }), jsx9(Input, { id: "sd-timeout", type: "number", min: 5, max: 60, value: draft.timeoutSeconds, disabled: !allowed, onChange: (e) => update("timeoutSeconds", e.target.value), style: { width: 85 } })] })
     ] }),
-    jsx8(Notice, { children: t("modelDisclosure") }),
-    jsxs8("details", { children: [jsx8("summary", { style: { fontSize: 12, cursor: "pointer", color: muted }, children: t("requestDetails") }), jsx8("p", { style: { ...proseStyle, marginTop: 8 }, children: t("requestHelp") })] }),
-    jsxs8("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }, children: [jsx8(Button8, { type: "button", size: "sm", disabled: !allowed || draft.workflow !== configFor(owner).workflow && operationBusy, onClick: save, children: t("save") }), saved && jsx8("span", { role: "status", style: { fontSize: 12, color: muted }, children: t("saved") }), saveFailed && jsx8(Button8, { type: "button", size: "sm", variant: "ghost", onClick: reload, children: t("reloadPreferences") })] }),
-    (saveFailed || !stored.editable) && jsx8("p", { role: "status", style: proseStyle, children: t("preferenceSaveFailed") })
+    jsx9(Notice, { children: t("modelDisclosure") }),
+    jsxs9("details", { children: [jsx9("summary", { style: { fontSize: 12, cursor: "pointer", color: muted }, children: t("requestDetails") }), jsx9("p", { style: { ...proseStyle, marginTop: 8 }, children: t("requestHelp") })] }),
+    jsxs9("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }, children: [jsx9(Button9, { type: "button", size: "sm", disabled: !allowed || draft.workflow !== configFor(owner).workflow && operationBusy, onClick: save, children: t("save") }), saved2 && jsx9("span", { role: "status", style: { fontSize: 12, color: muted }, children: t("saved") }), saveFailed && jsx9(Button9, { type: "button", size: "sm", variant: "ghost", onClick: reload, children: t("reloadPreferences") })] }),
+    (saveFailed || !stored.editable) && jsx9("p", { role: "status", style: proseStyle, children: t("preferenceSaveFailed") })
   ] });
 }
 function ContextualPanel() {
-  const t = usePluginI18n8(ID);
+  const t = usePluginI18n9(ID);
   const state = useController();
-  const owner = useValue7(host7.state.focusedSessionOwner);
-  useValue7(host7.state.focusedSessionId);
-  useValue7(host7.state.focusedStoredSessionId);
-  useValue7(host7.state.connectionId);
-  useValue7(host7.state.profile);
+  const owner = useValue8(host8.state.focusedSessionOwner);
+  useValue8(host8.state.focusedSessionId);
+  useValue8(host8.state.focusedStoredSessionId);
+  useValue8(host8.state.connectionId);
+  useValue8(host8.state.profile);
   const s = contextualView(state, app.controller.target, capture());
-  const [showSettings, setShowSettings] = useState7(false);
+  const [showSettings, setShowSettings] = useState8(false);
   const busy = active(s) || s.pending;
   const targetSupported = validLocalTarget(capture());
   const run = (fn) => {
     void Promise.resolve().then(fn).catch((error) => app?.controller.emit({ message: safeError(error) }));
   };
-  return jsxs8("div", { "data-smart-dictation-panel": "", style: { ...sectionStyle, width: "100%" }, children: [
-    jsxs8("div", { style: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }, children: [
-      jsxs8("div", { children: [jsx8("h3", { style: { margin: 0, fontSize: 14, fontWeight: 600 }, children: t("title") }), jsx8("p", { style: proseStyle, children: `${owner?.profile || t("unknownOwner")} \xB7 ${t("subtitle")}` })] }),
-      jsx8(Button8, { type: "button", variant: "ghost", size: "sm", "aria-label": t("settings"), onClick: () => setShowSettings((v) => !v), children: jsx8(Codicon, { name: "settings-gear", size: "1rem" }) })
+  return jsxs9("div", { "data-smart-dictation-panel": "", style: { ...sectionStyle, width: "100%" }, children: [
+    jsxs9("div", { style: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }, children: [
+      jsxs9("div", { children: [jsx9("h3", { style: { margin: 0, fontSize: 14, fontWeight: 600 }, children: t("title") }), jsx9("p", { style: proseStyle, children: `${owner?.profile || t("unknownOwner")} \xB7 ${t("subtitle")}` })] }),
+      jsx9(Button9, { type: "button", variant: "ghost", size: "sm", "aria-label": t("settings"), onClick: () => setShowSettings((v) => !v), children: jsx9(Codicon2, { name: "settings-gear", size: "1rem" }) })
     ] }),
-    jsx8("div", { role: "status", "aria-live": "polite", style: { fontSize: 13, fontWeight: 500 }, children: t("phase_" + s.phase) }),
-    jsxs8("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" }, children: [
-      jsx8(Button8, { type: "button", size: "sm", disabled: s.phase !== "recording" && (busy || !targetSupported), onClick: () => s.phase === "recording" ? app.recorder.stop(false) : run(startRecording), children: s.phase === "recording" ? t("stop") : t("start") }),
-      jsx8(Button8, { type: "button", variant: "outline", size: "sm", disabled: busy || !targetSupported, onClick: () => run(() => app.controller.correctDraft(configFor(capture().owner))), children: t("correctDraft") }),
-      busy && jsx8(Button8, { type: "button", variant: "ghost", size: "sm", onClick: () => app.controller.cancel(), children: t("cancel") })
+    jsx9("div", { role: "status", "aria-live": "polite", style: { fontSize: 13, fontWeight: 500 }, children: t("phase_" + s.phase) }),
+    jsxs9("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" }, children: [
+      jsx9(Button9, { type: "button", size: "sm", disabled: s.phase !== "recording" && (busy || !targetSupported), onClick: () => s.phase === "recording" ? app.recorder.stop(false) : run(startRecording), children: s.phase === "recording" ? t("stop") : t("start") }),
+      jsx9(Button9, { type: "button", variant: "outline", size: "sm", disabled: busy || !targetSupported, onClick: () => run(() => app.controller.correctDraft(configFor(capture().owner))), children: t("correctDraft") }),
+      busy && jsx9(Button9, { type: "button", variant: "ghost", size: "sm", onClick: () => app.controller.cancel(), children: t("cancel") })
     ] }),
-    jsx8(ReadinessStatus, { probe: app.readiness }),
-    jsx8(SetupGuide, { ctx: app.ctx, forceOpen: s.message === "backend_unavailable" }),
-    !targetSupported && jsx8(Notice, { children: t("localOnly") }),
-    s.message && jsx8(Notice, { children: t("error_" + s.message) }),
-    ...s.warnings.map((w, i) => jsx8("p", { style: proseStyle, children: t("warning_" + w) }, i)),
-    s.pending && !active(s) && jsx8("p", { style: proseStyle, children: t("pending") }),
-    s.raw && jsxs8("details", { open: ["raw", "review", "error"].includes(s.phase), children: [jsx8("summary", { style: { fontSize: 12, cursor: "pointer" }, children: t("rawLabel") }), jsx8(Textarea2, { "aria-label": t("rawLabel"), readOnly: true, value: s.raw, rows: 3, style: { width: "100%", minWidth: 0, marginTop: 6, fontSize: 12 } })] }),
-    s.corrected && jsxs8("div", { style: { display: "grid", gap: 6 }, children: [jsx8("label", { htmlFor: "sd-corrected", style: { fontSize: 12 }, children: t("correctedLabel") }), jsx8(Textarea2, { id: "sd-corrected", readOnly: true, value: s.corrected, rows: 3, style: { width: "100%", minWidth: 0, fontSize: 12 } })] }),
-    (s.raw || s.corrected || s.applied) && jsxs8("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 }, children: [
-      s.corrected && !s.applied && jsx8(Button8, { type: "button", variant: "outline", size: "sm", disabled: busy, onClick: () => run(() => app.controller.applyCorrected()), children: t("applyCorrected") }),
-      s.raw && !s.applied && jsx8(Button8, { type: "button", variant: "ghost", size: "sm", disabled: active(s), onClick: () => run(() => app.controller.applyRaw()), children: t("applyRaw") }),
-      s.applied && jsx8(Button8, { type: "button", variant: "outline", size: "sm", disabled: busy, onClick: () => run(() => app.controller.restore()), children: t("restore") })
+    jsx9(ReadinessStatus, { probe: app.readiness }),
+    jsx9(SetupGuide, { ctx: app.ctx, forceOpen: s.message === "backend_unavailable" }),
+    !targetSupported && jsx9(Notice, { children: t("localOnly") }),
+    s.message && jsx9(Notice, { children: t("error_" + s.message) }),
+    ...s.warnings.map((w, i) => jsx9("p", { style: proseStyle, children: t("warning_" + w) }, i)),
+    s.pending && !active(s) && jsx9("p", { style: proseStyle, children: t("pending") }),
+    s.raw && jsxs9("details", { open: ["raw", "review", "error"].includes(s.phase), children: [jsx9("summary", { style: { fontSize: 12, cursor: "pointer" }, children: t("rawLabel") }), jsx9(Textarea3, { "aria-label": t("rawLabel"), readOnly: true, value: s.raw, rows: 3, style: { width: "100%", minWidth: 0, marginTop: 6, fontSize: 12 } })] }),
+    s.corrected && jsxs9("div", { style: { display: "grid", gap: 6 }, children: [jsx9("label", { htmlFor: "sd-corrected", style: { fontSize: 12 }, children: t("correctedLabel") }), jsx9(Textarea3, { id: "sd-corrected", readOnly: true, value: s.corrected, rows: 3, style: { width: "100%", minWidth: 0, fontSize: 12 } })] }),
+    (s.raw || s.corrected || s.applied) && jsxs9("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 }, children: [
+      s.corrected && !s.applied && jsx9(Button9, { type: "button", variant: "outline", size: "sm", disabled: busy, onClick: () => run(() => app.controller.applyCorrected()), children: t("applyCorrected") }),
+      s.raw && !s.applied && jsx9(Button9, { type: "button", variant: "ghost", size: "sm", disabled: active(s), onClick: () => run(() => app.controller.applyRaw()), children: t("applyRaw") }),
+      s.applied && jsx9(Button9, { type: "button", variant: "outline", size: "sm", disabled: busy, onClick: () => run(() => app.controller.restore()), children: t("restore") })
     ] }),
-    jsx8("p", { style: proseStyle, children: t("footer") }),
-    showSettings && jsxs8("div", { style: { borderTop: `1px solid ${line}`, paddingTop: 14 }, children: [jsx8("h4", { style: { margin: "0 0 12px", fontSize: 13, fontWeight: 600 }, children: t("contextTitle") }), jsx8(SettingsForm, { showSetup: false })] })
+    jsx9("p", { style: proseStyle, children: t("footer") }),
+    showSettings && jsxs9("div", { style: { borderTop: `1px solid ${line}`, paddingTop: 14 }, children: [jsx9("h4", { style: { margin: "0 0 12px", fontSize: 13, fontWeight: 600 }, children: t("contextTitle") }), jsx9(SettingsForm, { showSetup: false })] })
   ] });
 }
 function NativePanel() {
-  const t = usePluginI18n8(ID);
-  const owner = useValue7(host7.state.focusedSessionOwner);
-  const [showSettings, setShowSettings] = useState7(false);
-  return jsxs8("div", { "data-smart-dictation-panel": "", "data-smart-dictation-native": "", style: sectionStyle, children: [
-    jsxs8("div", { style: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }, children: [
-      jsxs8("div", { children: [jsx8("h3", { style: { margin: 0, fontSize: 14, fontWeight: 600 }, children: t("title") }), jsx8("p", { style: proseStyle, children: `${owner?.profile || t("unknownOwner")} \xB7 ${t("workflow_native")}` })] }),
-      jsx8(Button8, { type: "button", variant: "ghost", size: "sm", "aria-label": t("settings"), onClick: () => setShowSettings((v) => !v), children: jsx8(Codicon, { name: "settings-gear", size: "1rem" }) })
+  const t = usePluginI18n9(ID);
+  const owner = useValue8(host8.state.focusedSessionOwner);
+  const [showSettings, setShowSettings] = useState8(false);
+  return jsxs9("div", { "data-smart-dictation-panel": "", "data-smart-dictation-native": "", style: sectionStyle, children: [
+    jsxs9("div", { style: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }, children: [
+      jsxs9("div", { children: [jsx9("h3", { style: { margin: 0, fontSize: 14, fontWeight: 600 }, children: t("title") }), jsx9("p", { style: proseStyle, children: `${owner?.profile || t("unknownOwner")} \xB7 ${t("workflow_native")}` })] }),
+      jsx9(Button9, { type: "button", variant: "ghost", size: "sm", "aria-label": t("settings"), onClick: () => setShowSettings((v) => !v), children: jsx9(Codicon2, { name: "settings-gear", size: "1rem" }) })
     ] }),
-    jsx8(Notice, { children: t("nativeMicHelp") }),
-    jsx8("p", { style: proseStyle, children: t("nativeLimits") }),
-    jsx8("p", { style: proseStyle, children: t("nativeFallback") }),
-    jsx8(SetupGuide, { ctx: app.ctx, native: true }),
-    jsx8(NativeStatus, { capture, backend: app.backend }),
-    showSettings && jsx8(SettingsForm, { showSetup: false })
+    jsx9(Notice, { children: t("nativeMicHelp") }),
+    jsx9("p", { style: proseStyle, children: t("nativeLimits") }),
+    jsx9("p", { style: proseStyle, children: t("nativeFallback") }),
+    jsx9(SetupGuide, { ctx: app.ctx, native: true }),
+    jsx9(NativeStatus, { capture, backend: app.backend }),
+    showSettings && jsx9(SettingsForm, { showSetup: false })
   ] });
 }
 function Panel() {
-  return jsx8(ContextualPanel, {});
+  return jsx9(ContextualPanel, {});
 }
 function Launcher() {
-  const t = usePluginI18n8(ID);
-  useValue7(host7.state.connectionId);
-  useValue7(host7.state.profile);
-  useValue7(host7.state.focusedSessionId);
-  useValue7(host7.state.focusedStoredSessionId);
-  const [id2] = useState7(() => Symbol("smart-dictation-launcher"));
-  const ref = useRef7(null);
+  const connection = useValue8(host8.state.connectionId);
+  const owner = useValue8(host8.state.focusedSessionOwner);
+  return connection === "local" && !nonLocal(owner) ? jsx9(LocalAction, {}) : null;
+}
+function LocalAction() {
+  const t = usePluginI18n9(ID);
+  useValue8(host8.state.connectionId);
+  useValue8(host8.state.profile);
+  useValue8(host8.state.focusedSessionId);
+  useValue8(host8.state.focusedStoredSessionId);
+  const [id3] = useState8(() => Symbol("smart-dictation-launcher"));
+  const ref = useRef8(null);
   const runtime = app;
-  const isOpen = useValue7(open) === id2;
-  const owner = useValue7(host7.state.focusedSessionOwner);
-  useValue7(preferencesVersion);
+  const isOpen = useValue8(open) === id3;
+  const owner = useValue8(host8.state.focusedSessionOwner);
+  useValue8(preferencesVersion);
   const state = useController();
   const cfg = configFor(owner);
   const contextual = cfg.workflow === "contextual" || (active(state) || state.pending) && sameTarget(app.controller.target, capture());
   const quick = contextual && cfg.startOnClick;
   const mainLabel = quick ? t(state.phase === "recording" ? "stop" : "start") : t("advancedTitle");
-  useEffect7(() => {
+  useEffect8(() => {
     if (!contextual) return;
-    runtime.launchers.set(id2, ref);
+    runtime.launchers.set(id3, ref);
     return () => {
-      runtime.launchers.delete(id2);
-      if (open.get() === id2) open.set(null);
+      runtime.launchers.delete(id3);
+      if (open.get() === id3) open.set(null);
     };
-  }, [runtime, id2, contextual]);
+  }, [runtime, id3, contextual]);
   const showPanel = () => {
     if (app !== runtime) return;
-    runtime.lastLauncher = id2;
-    open.set(id2);
+    runtime.lastLauncher = id3;
+    open.set(id3);
   };
   const activate = (event) => {
     if (app !== runtime) {
       event.preventDefault();
       return;
     }
-    runtime.lastLauncher = id2;
+    runtime.lastLauncher = id3;
     const liveConfig = configFor(capture().owner);
     if (liveConfig.workflow !== "contextual" || !liveConfig.startOnClick) return;
     event.preventDefault();
@@ -2826,18 +3231,18 @@ function Launcher() {
     else if (!active(live) && !live.pending) void startRecording().catch((error) => runtime.controller.emit({ message: safeError(error) }));
   };
   if (!contextual) return null;
-  return jsxs8(Popover, { open: isOpen, onOpenChange: (v) => {
+  return jsxs9(Popover, { open: isOpen, onOpenChange: (v) => {
     if (v) showPanel();
-    else if (open.get() === id2) open.set(null);
+    else if (open.get() === id3) open.set(null);
   }, children: [
-    jsxs8("span", { style: { display: "inline-flex", alignItems: "center", gap: 1, flexShrink: 0 }, children: [
-      jsx8(PopoverTrigger, { asChild: true, children: jsx8(Button8, { ref, type: "button", variant: "ghost", size: "sm", title: mainLabel, "aria-label": mainLabel, "data-smart-dictation-launcher": "", "aria-busy": active(state) || state.pending || void 0, onClick: activate, style: compactMicStyle, children: jsx8(Codicon, { name: state.phase === "recording" ? "debug-stop" : "mic", size: "1rem" }) }) }),
-      quick && jsx8(Button8, { type: "button", variant: "ghost", size: "sm", "aria-label": t("openPanel"), title: t("openPanel"), onClick: showPanel, style: compactArrowStyle, children: jsx8(Codicon, { name: "chevron-down", size: "1rem" }) })
+    jsxs9("span", { style: { display: "inline-flex", alignItems: "center", gap: 1, flexShrink: 0 }, children: [
+      jsx9(PopoverTrigger, { asChild: true, children: jsx9(Button9, { ref, type: "button", variant: "ghost", size: "sm", title: mainLabel, "aria-label": mainLabel, "data-smart-dictation-launcher": "", "aria-busy": active(state) || state.pending || void 0, onClick: activate, style: compactMicStyle, children: jsx9(Codicon2, { name: state.phase === "recording" ? "debug-stop" : "mic", size: "1rem" }) }) }),
+      quick && jsx9(Button9, { type: "button", variant: "ghost", size: "sm", "aria-label": t("openPanel"), title: t("openPanel"), onClick: showPanel, style: compactArrowStyle, children: jsx9(Codicon2, { name: "chevron-down", size: "1rem" }) })
     ] }),
-    jsx8(PopoverContent, { side: "top", align: "start", collisionPadding: 12, onCloseAutoFocus: (event) => {
+    jsx9(PopoverContent, { side: "top", align: "start", collisionPadding: 12, onCloseAutoFocus: (event) => {
       const next = open.get();
-      if (next !== null && next !== id2) event.preventDefault();
-    }, "aria-label": t("title"), style: { width: "min(440px, calc(100vw - 28px))", maxHeight: "min(740px, calc(100vh - 100px), var(--radix-popover-content-available-height, 740px))", overflowY: "auto", overflowX: "hidden", padding: 16 }, children: jsx8(Panel, {}) })
+      if (next !== null && next !== id3) event.preventDefault();
+    }, "aria-label": t("title"), style: { width: "min(440px, calc(100vw - 28px))", maxHeight: "min(740px, calc(100vh - 100px), var(--radix-popover-content-available-height, 740px))", overflowY: "auto", overflowX: "hidden", padding: 16 }, children: jsx9(Panel, {}) })
   ] });
 }
 var plugin_default = {
@@ -2849,33 +3254,36 @@ var plugin_default = {
     ctx.i18n.register(locales);
     const runtime = { ctx, recorder: null, controller: null, backend: null, launchers: /* @__PURE__ */ new Map(), lastLauncher: null, readiness: null };
     app = runtime;
-    runtime.readiness = new ReadinessProbe({ capture, routes: () => host7.profileRoutes(), request: (route, method, params, timeout) => host7.requestProfile(route, method, params, timeout), queryClient });
+    runtime.readiness = new ReadinessProbe({ capture, routes: () => host8.profileRoutes(), request: (route, method, params, timeout) => host8.requestProfile(route, method, params, timeout), queryClient: queryClient2 });
     ctx.addEventListener?.(window, "storage", (event) => {
       if (preferenceEventRelevant(event.key, capture().owner?.connectionId)) preferencesVersion.set(preferencesVersion.get() + 1);
     });
-    const backend = new OwnerBackend(ctx, capture, queryClient);
+    const backend = new OwnerBackend(ctx, capture, queryClient2);
     runtime.backend = backend;
+    if (typeof COMPOSER_AREAS.top === "string" && typeof CloudSDK.useComposerSession === "function" && typeof CloudSDK.useGatewayActivationEpoch === "function" && typeof CloudSDK.gatewayActivationEpoch === "function" && host8.state.gateway && host8.getGateway && host8.connections) {
+      ctx.register({ id: "cloud-contextual", area: COMPOSER_AREAS.top, order: 35, render: () => jsx9(CloudSlot, { runtime, capture, preferences: preferencesVersion }) });
+    }
     const controller = new DictationController({
       capture,
-      routes: () => host7.profileRoutes(),
+      routes: () => host8.profileRoutes(),
       status: (target) => backend.request(target, "/status", { timeoutMs: 12e3 }),
       readSoul: (target) => backend.request(target, "/soul", { timeoutMs: 12e3 }),
-      rpc: (route, method, params, timeout) => host7.requestProfile(route, method, params, timeout),
-      getDraft: (id2) => host7.composer.getDraft(id2),
-      setDraft: (id2, text3) => host7.composer.setDraft(id2, text3),
+      rpc: (route, method, params, timeout) => host8.requestProfile(route, method, params, timeout),
+      getDraft: (id3) => host8.composer.getDraft(id3),
+      setDraft: (id3, text3) => host8.composer.setDraft(id3, text3),
       transcribe: (blob, target, g) => backend.transcribe(blob, target, () => controller.assert(g), controller.backend),
       stopRecording: () => runtime.recorder?.cancel()
     });
     runtime.controller = controller;
     runtime.recorder = new RecorderCoordinator(controller);
-    for (const state of [host7.state.focusedSessionOwner, host7.state.focusedSessionId, host7.state.focusedStoredSessionId, host7.state.connectionId, host7.state.profile]) if (state?.subscribe) ctx.onDispose(state.subscribe(() => {
+    for (const state of [host8.state.focusedSessionOwner, host8.state.focusedSessionId, host8.state.focusedStoredSessionId, host8.state.connectionId, host8.state.profile]) if (state?.subscribe) ctx.onDispose(state.subscribe(() => {
       controller.observeOwner();
       runtime.readiness.observeOwner();
     }));
-    ctx.register({ id: "launcher", area: COMPOSER_AREAS.actions, order: 35, render: () => jsx8(Launcher, {}) });
+    ctx.register({ id: "launcher", area: COMPOSER_AREAS.actions, order: 35, render: () => jsx9(Launcher, {}) });
     ctx.register({ id: "open", area: PALETTE_AREA, data: { id: "smart-dictation.open", label: ctx.i18n.t("palette"), keywords: ["dictation", "voice", "\uBC1B\uC544\uC4F0\uAE30", "\uAD50\uC815"], run: () => openSettings(runtime) } });
     ctx.register({ id: "advanced", area: PALETTE_AREA, data: { id: "smart-dictation.advanced", label: ctx.i18n.t("paletteAdvanced"), keywords: ["context", "review", "\uBB38\uB9E5", "\uACE0\uAE09"], run: () => openSettings(runtime, true) } });
-    ctx.registerSettingsPage?.({ id: "settings", title: ctx.i18n.t("title"), icon: "mic", render: () => jsxs8("section", { style: { ...sectionStyle, padding: 20, maxWidth: 720 }, children: [jsx8("h2", { style: { fontSize: 18, margin: 0 }, children: ctx.i18n.t("title") + " " + VERSION }), jsx8(SettingsForm, {})] }), children: [{ id: "advanced", title: ctx.i18n.t("advancedTitle"), render: () => jsx8(ContextualPanel, {}) }] });
+    ctx.registerSettingsPage?.({ id: "settings", title: ctx.i18n.t("title"), icon: "mic", render: () => jsxs9("section", { style: { ...sectionStyle, padding: 20, maxWidth: 720 }, children: [jsx9("h2", { style: { fontSize: 18, margin: 0 }, children: ctx.i18n.t("title") + " " + VERSION }), jsx9(SettingsForm, {})] }), children: [{ id: "advanced", title: ctx.i18n.t("advancedTitle"), render: () => jsx9(Advanced, {}) }] });
     ctx.onDispose(() => {
       runtime.readiness.dispose();
       controller.dispose();

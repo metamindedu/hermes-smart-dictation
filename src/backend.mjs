@@ -1,7 +1,7 @@
 import { ownerKey, targetKey, validLocalTarget, responseOwned } from './core.mjs'
 
 const JOB_ID = /^[A-Za-z0-9_-]{16,128}$/
-const PATH = /^\/(?:status|native-status|soul|transcribe(?:\/jobs\/[A-Za-z0-9_-]{16,128})?)$/
+const PATH = /^\/(?:status|cloud-status|cloud-transcribe|native-status|soul|transcribe(?:\/jobs\/[A-Za-z0-9_-]{16,128})?)$/
 const allowedError = value => ['no_speech', 'recording_too_large', 'busy', 'transcription_timeout'].includes(value) ? value : 'backend_unavailable'
 
 // ctx.rest captures its ambient native route synchronously. Do not put an
@@ -36,20 +36,21 @@ export class OwnerBackend {
       return result
     })
   }
-  async transcribe(blob, target, guard, status) {
+  async transcribe(blob, target, guard, status, cloud = false) {
     guard(); this.assert(target)
     if (!blob || !Number.isFinite(blob.size) || blob.size <= 0) throw new Error('no_speech')
     if (blob.size > Math.min(status?.max_audio_bytes || 12582912, 12582912)) throw new Error('recording_too_large')
     const asyncMode = status?.capabilities?.includes('async-transcription-v1') === true
+    if (cloud && (!asyncMode || !Array.isArray(status?.capabilities) || !status.capabilities.includes('cloud-contextual-v1'))) throw new Error('backend_unavailable')
     if (!asyncMode && target.owner.profile !== 'default') throw new Error('backend_unavailable')
     const bytes = await blob.arrayBuffer()
     guard(); this.assert(target)
     const upload = { filename: blob.type.includes('mp4') ? 'dictation.mp4' : blob.type.includes('ogg') ? 'dictation.ogg' : 'dictation.webm', contentType: blob.type.split(';')[0] || 'audio/webm', bytes }
-    const started = await this.request(target, '/transcribe', { method: 'POST', timeoutMs: asyncMode ? 20000 : 180000, upload }, guard)
+    const started = await this.request(target, cloud ? '/cloud-transcribe' : '/transcribe', { method: 'POST', timeoutMs: asyncMode ? 20000 : 180000, upload }, guard)
     // Only the known, default-only pre-0.3 router can complete synchronously.
     // This is protocol compatibility, never execution on default for another owner.
     if (!asyncMode) { if (started?.job_id) throw new Error('backend_unavailable'); return started }
-    if (!started?.ok || !JOB_ID.test(started.job_id || '') || !['running', 'queued', 'done'].includes(started.state)) throw new Error('backend_unavailable')
+    if (started?.ok !== true || typeof started.job_id !== 'string' || !JOB_ID.test(started.job_id || '') || !['running', 'queued', 'done'].includes(started.state)) throw new Error('backend_unavailable')
     const path = '/transcribe/jobs/' + started.job_id
     const key = ['smart-dictation', 'transcription-job', targetKey(target), started.job_id]
     const deadline = this.now() + this.waitMs
@@ -63,7 +64,7 @@ export class OwnerBackend {
           if (this.now() >= deadline) throw new Error('transcription_timeout')
           const result = await this.request(target, path, { timeoutMs: 12000 }, guard)
           if (result.job_id !== started.job_id) throw new Error('owner_unavailable')
-          if (result.state === 'done' && result.ok && typeof result.raw_transcript === 'string') return result
+          if (result.state === 'done' && result.ok === true && typeof result.raw_transcript === 'string') return result
           if (result.state === 'error' || result.ok === false) throw new Error(allowedError(result.error))
           if (!['queued', 'running'].includes(result.state)) throw new Error('backend_unavailable')
           throw pending

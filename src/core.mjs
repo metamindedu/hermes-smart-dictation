@@ -101,8 +101,10 @@ export class DictationController {
     this.target = Object.freeze({ ...initial, owner: Object.freeze({ ...initial.owner }) }); this.cfg = settings(value); this.resultMode = 'dictation'
     this.emit({ phase: 'preparing', raw: '', corrected: '', message: '', applied: null, warnings: [] })
     try {
-      this.route = pickRoute(await this.d.routes(), initial); this.assert(g)
-      this.before = await this.d.getDraft(initial.storedId || 'new'); this.assert(g)
+      const route = this.d.resolveRoute ? await this.d.resolveRoute(this.target, g) : pickRoute(await this.d.routes(), initial)
+      this.assert(g); this.route = route
+      const before = await this.d.getDraft(initial.storedId || 'new')
+      this.assert(g); this.before = before
       if (this.before === null) throw new Error('owner_unavailable')
       const status = await this.d.status(this.target); this.assert(g)
       if (!status?.ok || !responseOwned(status, initial.owner.profile) || status.stt?.provider !== 'local' || status.stt?.available !== true || (initial.owner.profile !== 'default' && !status.capabilities?.includes('async-transcription-v1'))) throw new Error('backend_unavailable')
@@ -166,6 +168,7 @@ export class DictationController {
     // defers a surface-only target and can land in another session after a switch.
     const next = this.resultMode === 'draft' ? text : this.before + (this.before && !/\s$/.test(this.before) ? ' ' : '') + text
     const ok = await this.d.setDraft(address, next)
+    this.assert(g)
     if (!ok) { this.emit({ phase: 'review', message: 'owner_unavailable' }); return false }
     if (!this.current(g)) return false
     const after = await this.d.getDraft(address); this.assert(g)

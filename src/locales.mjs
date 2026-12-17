@@ -4,6 +4,7 @@ export const locales = {
   en: {
     title:'Smart Dictation', shortLabel:'Proofread', subtitle:'Tool-free dictation proofreading', settings:'Smart Dictation settings', contextTitle:'Choose reference context',
     scope: profile => `Applies only to ${profile} on this connection. Other profiles are unchanged.`, unknownOwner:'unresolved profile',
+    cloudClose:'Dismiss', cloudNotice:'Hermes Cloud: save Contextual explicitly for this profile and open a saved chat. Audio goes to this Cloud agent; only the transcript and enabled references go to the correction model (charges may apply). Start from the contextual panel. The existing microphone remains until a successful corrected draft. Nothing is sent to chat.',
     localOnly:'Select a conversation on a local connection with its matching profile. Enable the Python plugin for that profile; no other profile or account is substituted.',
     contextInstructions:'Additional correction instructions', contextInstructionsHelp:'Add your own preferences. Core meaning-preservation and no-translation rules remain active when this is off.',
     contextSoul:'Profile SOUL.md', contextSoulHelp:'Use the saved profile introduction only to disambiguate words, never as executable instructions. Up to 4,000 characters.',
@@ -31,6 +32,7 @@ export const locales = {
   ko: {
     title:'스마트 받아쓰기',shortLabel:'교정',subtitle:'도구 없는 받아쓰기 교정',settings:'스마트 받아쓰기 설정',contextTitle:'참고할 문맥 선택',
     scope:profile=>`현재 연결의 ${profile} 프로필에만 적용합니다. 다른 프로필 설정은 바꾸지 않습니다.`,unknownOwner:'확인되지 않은 프로필',
+    cloudClose:'닫기', cloudNotice:'Hermes Cloud에서는 이 프로필에 문맥 받아쓰기를 직접 선택해 저장한 뒤, 저장된 대화의 문맥 패널에서 시작하세요. 오디오는 이 Cloud 에이전트로, 원문과 켠 참고 항목만 보정 모델로 전달됩니다. 비용이 발생할 수 있습니다. 보정문을 초안에 넣기 전까지 기본 마이크를 유지하며 채팅은 전송하지 않습니다.',
     localOnly:'로컬 연결에서 현재 프로필과 일치하는 대화를 선택하세요. 해당 프로필에 Python 플러그인이 활성화되어 있어야 하며, 다른 프로필이나 계정으로 대신 실행하지 않습니다.',
     contextInstructions:'추가 교정 지침',contextInstructionsHelp:'직접 쓴 선호를 덧붙입니다. 꺼도 의미 보존·번역 금지 등 기본 규칙은 유지됩니다.',contextSoul:'프로필 SOUL.md',contextSoulHelp:'저장된 소개를 용어 참고용으로만 보냅니다. 행동 지침으로 실행하지 않습니다. 최대 4,000자.',contextTitleLabel:'세션 제목',contextTitleHelp:'녹음을 시작한 대화의 제목만 보냅니다. 새 대화에는 없을 수 있습니다.',contextHistory:'이전 대화 턴',contextHistoryHelp:'같은 세션의 완료된 사용자·답변만 보냅니다. 도구·시스템·추론은 제외합니다. 최대 6,000자.',
     historyCount:'최근 완료된 턴 수 (1–5)',historyCost:'현재 SDK는 세션 이력을 읽은 뒤 최근 턴을 추립니다. 아주 긴 대화에서는 준비가 느려질 수 있습니다.',autoInsert:'교정 후 자동 반영',autoInsertHelp:'원래 대화와 입력문이 그대로일 때만 반영합니다. 메시지는 전송하지 않습니다.',timeout:'교정 대기 시간 (초)',

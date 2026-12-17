@@ -1,10 +1,11 @@
 """Profile-scoped, bounded file transcription. No network or config writes at import.
 
 Local STT uses only faster-whisper's cached public API. Language comes from the
-owner-scoped Hermes config projection; blank hints mean autodetection. Device and
+owner-scoped Hermes config projection; only local routes allow autodetection. Device and
 compute settings are passed through without CUDA retry. A segment is dropped
 only when both configured silence and low-logprob tests are strictly exceeded.
-Status availability reports library presence, not model-cache verification.
+Local /status reports library presence. Cloud admission also checks cached
+files for the effective model; neither status route loads weights.
 """
 import contextvars
 import importlib.util
@@ -134,6 +135,121 @@ async def status(request: Request):
         return _error(503, "status_unavailable")
 
 
+# faster-whisper 1.2.1 exposes supported_languages only on a loaded model.
+# Refuse unknown hints (including regional tags) before accepting remote audio.
+_WHISPER_LANGUAGES = frozenset((
+    'af am ar as az ba be bg bn bo br bs ca cs cy da de el en es et eu fa fi fo fr gl gu ha haw '
+    'he hi hr ht hu hy id is it ja jw ka kk km kn ko la lb ln lo lt lv mg mi mk ml mn mr ms mt '
+    'my ne nl nn no oc pa pl ps pt ro ru sa sd si sk sl sn so sq sr su sv sw ta te tg th tk tl '
+    'tr tt uk ur uz vi yi yo zh yue'
+).split())
+
+
+def _cloud_settings():
+    from hermes_cli.config import load_config_readonly
+    root = load_config_readonly()
+    # FailedConfigRead may contain a last-known-good configuration, including
+    # consent that has since been revoked. Only admit a successful plain read.
+    if type(root) is not dict:
+        return None
+    stt = root['stt']
+    if stt.get('enabled', True) is not True or stt.get('provider') != 'smart_dictation':
+        return None
+    plugins = root['plugins']
+    disabled = plugins.get('disabled', [])
+    if type(disabled) is not list or 'smart-dictation' in disabled:
+        return None
+    if 'enabled' in plugins and (type(plugins['enabled']) is not list
+                                 or 'smart-dictation' not in plugins['enabled']):
+        return None
+    entry = plugins['entries']['smart-dictation']
+    settings = entry.get('settings', {})
+    if type(settings) is not dict:
+        return None
+    native = settings['native'] if 'native' in settings else entry.get('config', {}).get('native')
+    if _correction.policy(native) != (True, True):
+        return None
+    # Reuse the bounded declaration scan. No correction, provider resolution,
+    # or credential access is part of the raw transcription service.
+    # Hermes 1.0.x also uses [] for a disabled fallback_model chain.
+    # Normalize only this empty form, without touching the live mapping or
+    # inspecting any credential-bearing recovery entries.
+    fallback = root.get('fallback_model')
+    scan = root
+    if type(fallback) is list and not fallback:
+        scan = root.copy()
+        del scan['fallback_model']
+    task = _shared.load('readiness')._task_data(scan)
+    if ('invalid' in task.values() or 'unverified' in task.values()
+            or any(task[k] not in ('empty', 'reasoning_only') for k in ('task_body', 'destination_bodies'))):
+        return None
+
+    overrides = stt.get('smart_dictation', {})
+    providers = stt.get('providers', {})
+    # A same-name command provider would take precedence over the plugin.
+    if (type(providers) is not dict or 'smart_dictation' in providers
+            or type(overrides) is not dict or set(overrides) - {'model', 'language'}):
+        return None
+    local = stt.get('local', {})
+    model = overrides.get('model', local.get('model', 'base'))
+    language = overrides.get('language', local.get('language', ''))
+    if 'language' not in overrides and language == '':
+        language = stt.get('language')
+    if not _has_faster_whisper():
+        return None
+    from faster_whisper import available_models
+    # Only public aliases can be disclosed. Never return a filesystem path or
+    # treat a same-named working-directory model as a verified cached alias.
+    if model not in available_models() or Path(model).is_dir() or language not in _WHISPER_LANGUAGES:
+        return None
+    if language != 'en' and (model.endswith('.en') or model.startswith('distil-')):
+        return None
+    if language == 'yue' and model not in ('large', 'large-v3', 'large-v3-turbo', 'turbo'):
+        return None
+    cfg = _local.settings(root, model=model, language=language)
+    return cfg if cfg and _local.cache_available(cfg) else None
+
+
+def _cloud_admission(request, expected_owner=None):
+    try:
+        home, profile = _home(), _profile()
+        identity = (str(home), profile)
+        q = request.query_params
+        if (home is None or not profile or set(q) - {'owner_profile', 'profile'}
+                or (expected_owner is not None and identity != expected_owner)
+                or q.getlist('owner_profile') != [profile] or q.getlist('profile') not in ([], [profile])):
+            return _error(403, 'invalid_owner')
+    except Exception:
+        return _error(403, 'invalid_owner')
+    try:
+        cfg = _cloud_settings()
+        if not cfg:
+            return _error(503, 'stt_unavailable')
+    except Exception:
+        return _error(503, 'stt_unavailable')
+    try:
+        if _identity() != identity:
+            return _error(403, 'invalid_owner')
+    except Exception:
+        return _error(403, 'invalid_owner')
+    return home, identity, cfg
+
+
+@router.get('/cloud-status')
+async def cloud_status(request: Request):
+    admitted = _cloud_admission(request)
+    if isinstance(admitted, JSONResponse):
+        return admitted
+    _, identity, cfg = admitted
+    with _GUARD:
+        busy = identity in _BUSY or _local.SLOT.locked()
+    return JSONResponse(headers={'Cache-Control': 'no-store'}, content={
+        'ok': True, 'version': VERSION, 'profile': identity[1], 'configured_stt_provider': 'smart_dictation',
+        'capabilities': ['cloud-contextual-v1', 'async-transcription-v1'], 'transcription_busy': busy,
+        'stt': {'provider': 'local', 'model': cfg['model'], 'language': cfg['language'],
+                'available': True, 'cache_verified': True}, 'max_audio_bytes': MAX_AUDIO_BYTES})
+
+
 @router.get('/native-status')
 async def native_status(request: Request):
     if not _owner_ok(request):
@@ -216,7 +332,18 @@ async def transcribe(request: Request):
             return _error(503, "stt_unavailable")
     except Exception:
         return _error(503, "stt_unavailable")
-    identity = _identity()
+    return await _submit_audio(request, home, _identity(), cfg)
+
+
+@router.post('/cloud-transcribe')
+async def cloud_transcribe(request: Request):
+    admitted = _cloud_admission(request)
+    if isinstance(admitted, JSONResponse):
+        return admitted
+    return await _submit_audio(request, *admitted, cloud=True)
+
+
+async def _submit_audio(request, home, identity, cfg, *, cloud=False):
     with _GUARD:
         if identity in _BUSY or not _local.SLOT.acquire(blocking=False):
             return _error(429, "busy")
@@ -258,6 +385,14 @@ async def transcribe(request: Request):
             return _error(413, "audio_too_large")
         if not audio:
             return _error(400, "empty_audio")
+        if cloud:
+            # Upload and multipart parsing crossed awaits. Recheck consent and
+            # refuse owner/config drift instead of retargeting the recording.
+            current = _cloud_admission(request, expected_owner=identity)
+            if isinstance(current, JSONResponse):
+                return current
+            if current[2] != cfg:
+                return _error(503, 'stt_unavailable')
         job_id = secrets.token_hex(16)
         context = contextvars.copy_context()
         with _GUARD:

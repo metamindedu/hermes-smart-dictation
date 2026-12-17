@@ -6,6 +6,9 @@ import { RecorderCoordinator } from './media.mjs'
 import { locales } from './locales.mjs'
 import { ModelSettings } from './model-settings.jsx'
 import { OwnerBackend } from './backend.mjs'
+import * as CloudSDK from '@hermes/plugin-sdk'
+import { CloudSlot } from './cloud-ui.jsx'
+import { nonLocal } from './cloud.mjs'
 import { SetupGuide } from './setup-guide.jsx'
 import { NativeStatus } from './native-ui.jsx'
 import { contextualView } from './workflow.mjs'
@@ -37,6 +40,10 @@ function startRecording() { return app.recorder.start(configFor(capture().owner)
 function openSettings(runtime, advanced = false) {
   if (app !== runtime) return
   host.navigate(pluginSettingsHref(ID + ':settings', advanced ? 'advanced' : undefined))
+}
+function Advanced() {
+  const owner = useValue(host.state.focusedSessionOwner), t = usePluginI18n(ID)
+  return nonLocal(owner) ? jsx(Notice,{children:t('cloudNotice')}) : jsx(ContextualPanel,{})
 }
 function useController() {
   const controller = app.controller
@@ -96,7 +103,8 @@ export function SettingsForm({ showSetup = true } = {}) {
   ]
   return jsxs('div', { className: 'smart-dictation-settings', style: sectionStyle, children: [
     jsx(PreferenceModes,{ctx:app.ctx,capture,selection,onSelectionChange:selectMode,disabled:operationBusy,selectionDisabled:!allowed,canApply:()=>!active(app.controller.state)&&!app.controller.state.pending,onCommonChanged:()=>{preferencesVersion.set(preferencesVersion.get()+1);if(selection==='inherit')setDraft(value=>({...value,workflow:preferenceState(app.ctx.storage,capture().owner).common.workflow}))}}),
-    showSetup && jsxs('section', { 'data-smart-dictation-core-voice': '', style: { ...sectionStyle, padding: 12, border: `1px solid ${line}`, borderRadius: 8 }, children: [
+    nonLocal(owner) && jsx(Notice,{children:t('cloudNotice')}),
+    showSetup && !nonLocal(owner) && jsxs('section', { 'data-smart-dictation-core-voice': '', style: { ...sectionStyle, padding: 12, border: `1px solid ${line}`, borderRadius: 8 }, children: [
       jsx('h3', { style: { margin: 0, fontSize: 15 }, children: t(configFor(owner).workflow === 'contextual' ? 'contextVoiceHeading' : 'coreVoiceHeading') }),
       jsx('p', { style: proseStyle, children: t(configFor(owner).workflow === 'contextual' ? 'contextVoiceUsage' : 'coreVoiceUsage') }),
       jsx('p', { style: proseStyle, children: t('coreVoiceConversation') }),
@@ -192,7 +200,14 @@ export function NativePanel() {
 export function Panel() {
   return jsx(ContextualPanel, {})
 }
+// Never render a focus-global microphone for a remote connection. Cloud's
+// session-scoped top slot is the only place that can initiate its workflow.
 export function Launcher() {
+  const connection = useValue(host.state.connectionId)
+  const owner = useValue(host.state.focusedSessionOwner)
+  return connection === 'local' && !nonLocal(owner) ? jsx(LocalAction,{}) : null
+}
+function LocalAction() {
   const t = usePluginI18n(ID)
   useValue(host.state.connectionId); useValue(host.state.profile)
   useValue(host.state.focusedSessionId); useValue(host.state.focusedStoredSessionId)
@@ -248,6 +263,11 @@ export default {
     ctx.addEventListener?.(window,'storage',event=>{if(preferenceEventRelevant(event.key,capture().owner?.connectionId))preferencesVersion.set(preferencesVersion.get()+1)})
     const backend = new OwnerBackend(ctx, capture, queryClient)
     runtime.backend = backend
+    if (typeof COMPOSER_AREAS.top === 'string' && typeof CloudSDK.useComposerSession === 'function' &&
+        typeof CloudSDK.useGatewayActivationEpoch === 'function' && typeof CloudSDK.gatewayActivationEpoch === 'function' &&
+        host.state.gateway && host.getGateway && host.connections) {
+      ctx.register({id:'cloud-contextual',area:COMPOSER_AREAS.top,order:35,render:()=>jsx(CloudSlot,{runtime,capture,preferences:preferencesVersion})})
+    }
     const controller = new DictationController({
       capture, routes: () => host.profileRoutes(),
       status: target => backend.request(target, '/status', { timeoutMs: 12000 }),
@@ -263,7 +283,7 @@ export default {
     ctx.register({ id: 'launcher', area: COMPOSER_AREAS.actions, order: 35, render: () => jsx(Launcher, {}) })
     ctx.register({ id: 'open', area: PALETTE_AREA, data: { id: 'smart-dictation.open', label: ctx.i18n.t('palette'), keywords: ['dictation', 'voice', '받아쓰기', '교정'], run: () => openSettings(runtime) } })
     ctx.register({ id: 'advanced', area: PALETTE_AREA, data: { id: 'smart-dictation.advanced', label: ctx.i18n.t('paletteAdvanced'), keywords: ['context', 'review', '문맥', '고급'], run: () => openSettings(runtime, true) } })
-    ctx.registerSettingsPage?.({ id: 'settings', title: ctx.i18n.t('title'), icon: 'mic', render: () => jsxs('section', { style: { ...sectionStyle, padding: 20, maxWidth: 720 }, children: [jsx('h2', { style: { fontSize: 18, margin: 0 }, children: ctx.i18n.t('title') + ' ' + VERSION }), jsx(SettingsForm, {})] }), children: [{ id: 'advanced', title: ctx.i18n.t('advancedTitle'), render: () => jsx(ContextualPanel, {}) }] })
+    ctx.registerSettingsPage?.({ id: 'settings', title: ctx.i18n.t('title'), icon: 'mic', render: () => jsxs('section', { style: { ...sectionStyle, padding: 20, maxWidth: 720 }, children: [jsx('h2', { style: { fontSize: 18, margin: 0 }, children: ctx.i18n.t('title') + ' ' + VERSION }), jsx(SettingsForm, {})] }), children: [{ id: 'advanced', title: ctx.i18n.t('advancedTitle'), render: () => jsx(Advanced, {}) }] })
     ctx.onDispose(() => { runtime.readiness.dispose(); controller.dispose(); runtime.recorder.dispose(); runtime.launchers.clear(); open.set(null); if (app === runtime) app = null })
   }
 }
