@@ -96,6 +96,16 @@ test('Portal split panes: one microphone before/after proof and on rollback',{sk
         assert.deepEqual(bounds,[width,0,true,true,true])
       }
       assert.equal(await page.$('[data-sd-panel]'),null)
+      // Holding Enter on the launcher must not also activate Record.
+      await page.focus('[data-sd-start]');await page.keyboard.down('Enter')
+      await page.waitForSelector('[data-sd-record]');await page.keyboard.down('Enter')
+      await page.keyboard.up('Enter');await page.evaluate(()=>new Promise(requestAnimationFrame))
+      assert.equal(await page.evaluate(()=>calls.media),0)
+      assert.equal(await page.evaluate(()=>document.activeElement.matches('[data-sd-panel]')),true)
+      await page.keyboard.press('Tab')
+      assert.equal(await page.evaluate(()=>document.activeElement.matches('[data-sd-record]')),true)
+      assert.equal(await page.evaluate(()=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true}))),false)
+      await page.keyboard.press('Escape');await page.waitForSelector('[data-sd-panel]',{hidden:true})
       await page.click('[data-sd-start]');await page.waitForSelector('[data-sd-record]');assert.equal(await page.evaluate(()=>calls.media),0)
       await page.click('[data-sd-record]');await page.waitForSelector('[data-sd-stop]');await page.click('[data-sd-stop]')
       await page.waitForSelector('[data-sd-cloud="verified"]');await check([['cloud'],['core']])

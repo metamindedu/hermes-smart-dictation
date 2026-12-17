@@ -580,7 +580,7 @@ var locales = {
     unknownOwner: "\uD655\uC778\uB418\uC9C0 \uC54A\uC740 \uD504\uB85C\uD544",
     cloudPrivacy: "\uC624\uB514\uC624\uB294 \uC774 Cloud \uC5D0\uC774\uC804\uD2B8\uB85C, \uC6D0\uBB38\uACFC \uC120\uD0DD\uD55C \uCC38\uACE0 \uD56D\uBAA9\uC740 \uAD50\uC815 \uBAA8\uB378\uB85C \uBCF4\uB0C5\uB2C8\uB2E4. \uBE44\uC6A9\uC774 \uBC1C\uC0DD\uD560 \uC218 \uC788\uC73C\uBA70 \uACB0\uACFC\uB294 \uC774 \uB300\uD654\uC758 \uCD08\uC548\uC5D0\uB9CC \uB123\uC2B5\uB2C8\uB2E4.",
     cloudClose: "\uB2EB\uAE30",
-    cloudNotice: "Hermes Cloud\uC5D0\uC11C\uB294 \uC774 \uD504\uB85C\uD544\uC5D0 \uBB38\uB9E5 \uBC1B\uC544\uC4F0\uAE30\uB97C \uC9C1\uC811 \uC120\uD0DD\uD574 \uC800\uC7A5\uD55C \uB4A4, \uC800\uC7A5\uB41C \uB300\uD654\uC758 \uB9C8\uC774\uD06C \uC606 \uBC18\uC9DD\uC774 \uBC84\uD2BC\uC744 \uB20C\uB7EC \uB179\uC74C\uC744 \uC2DC\uC791\uD558\uC138\uC694. \uC624\uB514\uC624\uB294 \uC774 Cloud \uC5D0\uC774\uC804\uD2B8\uB85C, \uC6D0\uBB38\uACFC \uCF20 \uCC38\uACE0 \uD56D\uBAA9\uB9CC \uBCF4\uC815 \uBAA8\uB378\uB85C \uC804\uB2EC\uB429\uB2C8\uB2E4. \uBE44\uC6A9\uC774 \uBC1C\uC0DD\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uBCF4\uC815\uBB38\uC744 \uCD08\uC548\uC5D0 \uB123\uAE30 \uC804\uAE4C\uC9C0 \uAE30\uBCF8 \uB9C8\uC774\uD06C\uB97C \uC720\uC9C0\uD558\uBA70 \uCC44\uD305\uC740 \uC804\uC1A1\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
+    cloudNotice: "Hermes Cloud\uC5D0\uC11C\uB294 \uC774 \uD504\uB85C\uD544\uC5D0 \uBB38\uB9E5 \uBC1B\uC544\uC4F0\uAE30\uB97C \uC9C1\uC811 \uC120\uD0DD\uD574 \uC800\uC7A5\uD55C \uB4A4, \uC800\uC7A5\uB41C \uB300\uD654\uC758 \uB9C8\uC774\uD06C \uC606 \uBC18\uC9DD\uC774 \uBC84\uD2BC\uC73C\uB85C \uD328\uB110\uC744 \uC5F4\uACE0 \u2018\uB179\uC74C \uC2DC\uC791\u2019\uC744 \uB204\uB974\uC138\uC694. \uC624\uB514\uC624\uB294 \uC774 Cloud \uC5D0\uC774\uC804\uD2B8\uB85C, \uC6D0\uBB38\uACFC \uCF20 \uCC38\uACE0 \uD56D\uBAA9\uB9CC \uBCF4\uC815 \uBAA8\uB378\uB85C \uC804\uB2EC\uB429\uB2C8\uB2E4. \uBE44\uC6A9\uC774 \uBC1C\uC0DD\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uBCF4\uC815\uBB38\uC744 \uCD08\uC548\uC5D0 \uB123\uAE30 \uC804\uAE4C\uC9C0 \uAE30\uBCF8 \uB9C8\uC774\uD06C\uB97C \uC720\uC9C0\uD558\uBA70 \uCC44\uD305\uC740 \uC804\uC1A1\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
     localOnly: "\uB85C\uCEEC \uC5F0\uACB0\uC5D0\uC11C \uD604\uC7AC \uD504\uB85C\uD544\uACFC \uC77C\uCE58\uD558\uB294 \uB300\uD654\uB97C \uC120\uD0DD\uD558\uC138\uC694. \uD574\uB2F9 \uD504\uB85C\uD544\uC5D0 Python \uD50C\uB7EC\uADF8\uC778\uC774 \uD65C\uC131\uD654\uB418\uC5B4 \uC788\uC5B4\uC57C \uD558\uBA70, \uB2E4\uB978 \uD504\uB85C\uD544\uC774\uB098 \uACC4\uC815\uC73C\uB85C \uB300\uC2E0 \uC2E4\uD589\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
     contextInstructions: "\uCD94\uAC00 \uAD50\uC815 \uC9C0\uCE68",
     contextInstructionsHelp: "\uC9C1\uC811 \uC4F4 \uC120\uD638\uB97C \uB367\uBD99\uC785\uB2C8\uB2E4. \uAEBC\uB3C4 \uC758\uBBF8 \uBCF4\uC874\xB7\uBC88\uC5ED \uAE08\uC9C0 \uB4F1 \uAE30\uBCF8 \uADDC\uCE59\uC740 \uC720\uC9C0\uB429\uB2C8\uB2E4.",
@@ -1633,7 +1633,7 @@ function CloudInput({ runtime, entry, action }) {
 }
 function CloudControls({ controller: c, live, root, expanded, setExpanded, target, t }) {
   const state = useSyncExternalStore((fn) => c.subscribe(fn), () => c.state, () => c.state);
-  const [visible, setVisible] = useState2(false);
+  const [visible, setVisible] = useState2(false), panel = useRef2(null);
   const config = selected(c.env.ctx.storage, target.owner);
   const busy = running(state.phase) || state.pending, recording = state.phase === "recording";
   const proof = state.phase === "applied" && !state.message && state.corrected && state.applied?.after === c.before + (c.before && !/\s$/.test(c.before) ? " " : "") + state.corrected && c.current(c.generation);
@@ -1682,8 +1682,15 @@ function CloudControls({ controller: c, live, root, expanded, setExpanded, targe
   const issue = ["raw", "review", "error"].includes(state.phase) || Boolean(state.message && state.phase === "cancelled");
   const status = state.message ? t("error_" + state.message) : t("phase_" + state.phase);
   const open2 = expanded && visible;
+  const guardRepeat = (event) => {
+    if (event.repeat && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
   return jsxs2("span", {
     ref: root,
+    onKeyDownCapture: guardRepeat,
     "data-sd-cloud": verified ? "verified" : "trial",
     style: { display: "inline-flex", alignItems: "center", flexShrink: 0 },
     children: [
@@ -1711,8 +1718,12 @@ function CloudControls({ controller: c, live, root, expanded, setExpanded, targe
           align: "end",
           collisionPadding: 12,
           "aria-label": label,
+          onOpenAutoFocus: (event) => {
+            event.preventDefault();
+            panel.current?.focus({ preventScroll: true });
+          },
           style: { width: "min(340px, calc(100vw - 24px))", maxHeight: "min(60vh, var(--radix-popover-content-available-height, 60vh))", overflowY: "auto", padding: 12 },
-          children: jsxs2("div", { "data-sd-panel": "", style: { display: "grid", gap: 8, fontSize: 12, overflowWrap: "anywhere" }, children: [
+          children: jsxs2("div", { "data-sd-panel": "", ref: panel, tabIndex: -1, style: { display: "grid", gap: 8, fontSize: 12, overflowWrap: "anywhere" }, children: [
             jsx2("strong", { children: label }),
             jsx2("span", { children: t("cloudPrivacy") }),
             jsx2("span", { role: "status", children: status }),

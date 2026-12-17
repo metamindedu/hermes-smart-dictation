@@ -124,7 +124,7 @@ function CloudInput({runtime,entry,action}) {
 
 function CloudControls({controller:c,live,root,expanded,setExpanded,target,t}) {
   const state = useSyncExternalStore(fn=>c.subscribe(fn),()=>c.state,()=>c.state)
-  const [visible,setVisible] = useState(false)
+  const [visible,setVisible] = useState(false), panel = useRef(null)
   const config = selected(c.env.ctx.storage,target.owner)
   const busy = running(state.phase) || state.pending, recording = state.phase === 'recording'
   const proof = state.phase === 'applied' && !state.message && state.corrected && state.applied?.after ===
@@ -159,7 +159,13 @@ function CloudControls({controller:c,live,root,expanded,setExpanded,target,t}) {
   const issue = ['raw','review','error'].includes(state.phase) || Boolean(state.message && state.phase==='cancelled')
   const status = state.message ? t('error_'+state.message) : t('phase_'+state.phase)
   const open = expanded && visible
-  return jsxs('span', {ref:root,'data-sd-cloud':verified?'verified':'trial',
+  // A held key must never activate another control as focus moves.
+  const guardRepeat = event => {
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault(); event.stopPropagation()
+    }
+  }
+  return jsxs('span', {ref:root,onKeyDownCapture:guardRepeat,'data-sd-cloud':verified?'verified':'trial',
     style:{display:'inline-flex',alignItems:'center',flexShrink:0},children:[
     jsx('style',{children:rule}),
     busy && btn(recording?t('stopShort'):'…',recording?stop:()=>setExpanded(true),{
@@ -171,8 +177,9 @@ function CloudControls({controller:c,live,root,expanded,setExpanded,target,t}) {
         style:{...iconStyle,color:issue?'var(--ui-accent)':'var(--ui-text-secondary)'},
         children:jsx(Codicon,{name:issue?'warning':'sparkle',size:'1rem'})})}),
       jsx(PopoverContent,{side:'top',align:'end',collisionPadding:12,'aria-label':label,
+        onOpenAutoFocus:event=>{ event.preventDefault(); panel.current?.focus({preventScroll:true}) },
         style:{width:'min(340px, calc(100vw - 24px))',maxHeight:'min(60vh, var(--radix-popover-content-available-height, 60vh))',overflowY:'auto',padding:12},
-        children:jsxs('div',{'data-sd-panel':'',style:{display:'grid',gap:8,fontSize:12,overflowWrap:'anywhere'},children:[
+        children:jsxs('div',{'data-sd-panel':'',ref:panel,tabIndex:-1,style:{display:'grid',gap:8,fontSize:12,overflowWrap:'anywhere'},children:[
           jsx('strong',{children:label}),
           jsx('span',{children:t('cloudPrivacy')}),
           jsx('span',{role:'status',children:status}),
