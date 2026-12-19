@@ -1,5 +1,5 @@
 """Offline-only shared local ASR. Never downloads weights or falls back to cloud."""
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import importlib.util
 import math
 from pathlib import Path
@@ -11,6 +11,9 @@ MAX_BYTES = 12 * 1024 * 1024
 SLOT = threading.Lock()
 _LOCK = threading.Lock()
 _MODELS = {}
+_IDLE_SECONDS = 60
+_idle_timer = None
+_decoders = 0
 
 class STTUnavailable(Exception):
     pass
@@ -85,7 +88,11 @@ def load_model(home, cfg):
     key = (str(Path(home).resolve()), tuple(sorted(cfg.items())))
     with _LOCK:
         if key in _MODELS:
-            return _MODELS[key]
+            result = _MODELS[key]
+            _arm_idle_locked()
+            return result
+        # Drop the old weights *before* allocating the replacement and its file buffers.
+        _MODELS.clear()
         try:
             from faster_whisper import WhisperModel
             p = resolve(cfg)
@@ -115,13 +122,54 @@ def load_model(home, cfg):
                 result = WhisperModel(str(p), files=files, device=cfg['device'], compute_type=cfg['compute_type'], local_files_only=True, use_auth_token=False)
         except Exception as exc:
             raise STTUnavailable() from exc
-        if len(_MODELS) >= 2:
-            _MODELS.pop(next(iter(_MODELS)))
         _MODELS[key] = result
+        _arm_idle_locked()
         return result
+
+def _cancel_idle_locked():
+    global _idle_timer
+    if _idle_timer is not None:
+        _idle_timer.cancel()
+        _idle_timer = None
+
+def _expire_idle():
+    global _idle_timer
+    with _LOCK:
+        # cancel() cannot stop a callback that already woke up and is waiting for the lock.
+        if threading.current_thread() is _idle_timer and not _decoders:
+            _idle_timer = None
+            _MODELS.clear()
+
+def _arm_idle_locked():
+    global _idle_timer
+    if _decoders or not _MODELS:
+        return
+    _cancel_idle_locked()
+    try:
+        _idle_timer = threading.Timer(_IDLE_SECONDS, _expire_idle)
+        _idle_timer.daemon = True
+        _idle_timer.start()
+    except RuntimeError:
+        # Thread exhaustion or interpreter shutdown: don't lose the transcript.
+        _idle_timer = None
+        _MODELS.clear()
+
+@contextmanager
+def _decoding():
+    global _decoders
+    with _LOCK:
+        _cancel_idle_locked()
+        _decoders += 1
+    try:
+        yield
+    finally:
+        with _LOCK:
+            _decoders -= 1
+            _arm_idle_locked()
 
 def clear_models():
     with _LOCK:
+        _cancel_idle_locked()
         _MODELS.clear()
 
 def pcm(path, max_seconds):
@@ -156,6 +204,11 @@ def decode_local(path, *, owner_home, settings, max_seconds=600):
     audio = pcm(path, max_seconds)
     if not audio.size:
         return ''
+    # Keep the lease through the last lazy segment, including error paths.
+    with _decoding():
+        return _transcribe(audio, owner_home, settings)
+
+def _transcribe(audio, owner_home, settings):
     model = load_model(owner_home, settings)
     segments, _ = model.transcribe(audio, language=settings['language'], task='transcribe', temperature=0.0,
         beam_size=5, condition_on_previous_text=False, initial_prompt=settings['initial_prompt'], vad_filter=settings['vad'],

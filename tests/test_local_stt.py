@@ -1,6 +1,8 @@
 import importlib.util
 import math
 import sys
+import threading
+import weakref
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -9,6 +11,13 @@ import pytest
 spec = importlib.util.spec_from_file_location('local_stt_api', Path(__file__).resolve().parents[1] / 'dashboard/plugin_api.py')
 api = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(api)
+
+
+@pytest.fixture(autouse=True)
+def reset_model_cache():
+    api._local.clear_models()
+    yield
+    api._local.clear_models()
 
 
 @pytest.fixture
@@ -68,7 +77,8 @@ def test_cache_owner_settings_and_local_files_only(config, monkeypatch, tmp_path
     assert first is not api._load_model(b, cfg)
     changed = {**cfg, 'language': 'ko'}
     assert first is not api._load_model(a, changed)
-    assert len(api._MODELS) == 2 and len(made) == 3
+    assert len(api._MODELS) == 1 and len(made) == 3
+    assert api._local._idle_timer.interval == 60
     assert all(k['local_files_only'] is True for _, k in made)
     assert made[0][1]['use_auth_token'] is False
     assert made[0][1]['files']['tokenizer.json'] == b'fixture'
@@ -119,6 +129,86 @@ def test_prompt_and_provider_overrides(config):
 
 def seg(text, silence=.5, prob=-.5):
     return SimpleNamespace(text=text, no_speech_prob=silence, avg_logprob=prob)
+
+
+@pytest.fixture
+def decoder(config, monkeypatch, tmp_path):
+    local = api._local
+    for name in ('model.bin', 'config.json', 'tokenizer.json', 'vocabulary.json'):
+        (tmp_path / name).write_bytes(b'fixture')
+    config['stt']['local']['model'] = str(tmp_path)
+    models = []
+    class Model:
+        def __init__(self, *a, **kw):
+            assert not local._MODELS
+            models.append(weakref.ref(self))
+
+        def transcribe(self, *a, **kw):
+            def segments():
+                assert local._idle_timer is None
+                yield seg('ok')
+                assert local._idle_timer is None
+                if kw['language'] == 'fr':
+                    raise ValueError('lazy failure')
+            return segments(), None
+
+    monkeypatch.setitem(sys.modules, 'faster_whisper', SimpleNamespace(WhisperModel=Model))
+    monkeypatch.setattr(local, 'pcm', lambda *a: SimpleNamespace(size=1))
+    def decode(language='ko'):
+        return api._decode_local(tmp_path, {**api._stt(), 'language': language}, 'fixture')
+    return local, decode, models
+
+
+def test_real_timer_releases_and_next_request_reloads(decoder, monkeypatch):
+    local, decode, models = decoder
+    assert decode() == 'ok'
+    first = local._idle_timer
+    assert first.daemon and first.interval == 60
+    monkeypatch.setattr(local, '_IDLE_SECONDS', .05)
+    assert decode() == 'ok' and len(models) == 1
+    timer = local._idle_timer
+    assert timer is not first and first.finished.is_set()
+    timer.join(3)
+    assert not timer.is_alive() and not local._MODELS and models[0]() is None
+    assert local._idle_timer is None
+    assert decode() == 'ok' and len(models) == 2
+
+
+def test_cancelled_callback_cannot_evict_reused_model(decoder, monkeypatch):
+    local, decode, models = decoder
+    decode()
+    expired = local._idle_timer
+    decode()
+    current = local._idle_timer
+    # A cancelled callback can reach the lock after the new timer was armed.
+    with monkeypatch.context() as mp:
+        mp.setattr(local, 'threading', SimpleNamespace(current_thread=lambda: expired))
+        local._expire_idle()
+    assert local._idle_timer is current and models[0]() is not None
+    local.clear_models()
+    current.join(2)
+    assert local._idle_timer is None and not current.is_alive() and models[0]() is None
+
+
+def test_lazy_error_and_unload_during_use(decoder):
+    local, decode, models = decoder
+    with pytest.raises(ValueError, match='lazy failure'):
+        decode('fr')
+    assert local._decoders == 0 and local._idle_timer is not None
+    with local._decoding():
+        assert decode() == 'ok'
+        assert local._idle_timer is None and len(models) == 2
+        local.clear_models()
+    assert local._idle_timer is None and not local._MODELS
+
+
+def test_thread_failure_evicts_without_losing_result(decoder, monkeypatch):
+    local, decode, models = decoder
+    def fail(self):
+        raise RuntimeError('cannot start thread')
+    monkeypatch.setattr(threading.Timer, 'start', fail)
+    assert decode() == 'ok'
+    assert local._idle_timer is None and not local._MODELS and models[0]() is None
 
 
 def test_lazy_segments_and_metric_boundaries(config, monkeypatch, tmp_path):

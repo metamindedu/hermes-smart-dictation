@@ -20,6 +20,10 @@ Desktop owns authentication: Electron selects the registered Cloud agent, attach
 
 Offline checks: `npm ci --ignore-scripts`, `npm run build`, `npm test`, and the Python suite. `SD_DESKTOP_SOURCE` points to the pinned `apps/desktop` source (with `apps/shared`), `HERMES_NATIVE_SOURCE` to the native fixture root with UI dependencies, and `SD_HEADLESS_MODULES` to an isolated npm prefix with Puppeteer Core and @sparticuz/chromium. The browser fixture uses `@radix-ui/react-popover` from the native fixture or that same prefix. The transport test executes Desktop's registry, OAuth and multipart functions with test doubles. The split-pane browser test uses fake media, a fake SDK and no network. Neither is live Cloud acceptance. Do not replace customized Desktop bundles with the generic build; reapply the source changes to the corresponding private build and rerun its own tests first.
 
+## Speech model memory
+
+Native and Contextual dictation keep at most one model in each decoder cache. After 60 seconds without decoding, the plugin drops its reference to the weights. The next request reloads them from disk and may take longer. This does not delete the downloaded model, change recognition settings, or interrupt an active transcription. Native libraries and the OS may retain some memory after the weights are released.
+
 ## Requirements and installation
 
 - Hermes **1.0.4 or newer** with the Desktop app. This release raises the floor because earlier host voice dependencies can require withdrawn PyAV 18.1.0. Do not override a host lock. Native dependency validation pins `3158e0779add50282a6fa69e16e4eb2a26a9a623`; older SDK controls remain regression fixtures only. Missing setup endpoints show unverified and do not reroute or disable existing correction.
