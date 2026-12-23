@@ -54,8 +54,9 @@ async function fixture(require) {
     host.getGateway=()=>gateway;host.connections=async()=>[source]
     host.profileRoutes=async id=>id===source.id?[{...owner,targetProfile:owner.profile,mode:'remote'}]:reject()
     const drafts=window.drafts={'saved-1':'draft','saved-2':'other private draft'}
-    host.composer={getDraft:async key=>{calls.reads.push(key);return drafts[key]??null},
-      setDraft:async(key,text)=>{calls.writes.push([key,text]);drafts[key]=text;return true},insertText:reject,submit:reject}
+    const address=key=>({'runtime-1':'saved-1','runtime-2':'saved-2','saved-1':'saved-2'})[key] || key
+    host.composer={getDraft:async key=>{calls.reads.push(key);return drafts[address(key)]??null},
+      setDraft:async(key,text)=>{calls.writes.push([address(key),text]);drafts[address(key)]=text;return true},insertText:reject,submit:reject}
     const pause=async name=>{if(window.block===name){window.block=null;await new Promise(resolve=>window.resume=()=>{window.resume=null;resolve()})}}
     host.requestProfile=async(route,method,p)=>{
       if(route.connectionId!==source.id||route.profile!==owner.profile||p.profile!==owner.profile)return reject()

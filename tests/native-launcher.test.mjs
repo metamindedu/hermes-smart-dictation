@@ -8,6 +8,7 @@ import {createRequire} from 'node:module'
 import {JSDOM} from 'jsdom'
 import {createRoot} from 'react-dom/client'
 import {act,createElement} from 'react'
+import {locales} from '../src/locales.mjs'
 
 const source=process.env.HERMES_NATIVE_SOURCE
 let available=Boolean(source)
@@ -26,7 +27,10 @@ test('native launcher focus ownership and explicit quick-record gestures',{skip:
  export {atom}; export {useStore as useValue} from ${JSON.stringify(require.resolve('@nanostores/react'))};
  export {Button} from ${JSON.stringify(path.join(core,'components/ui/button.tsx'))};
  export {Popover,PopoverTrigger,PopoverContent} from ${JSON.stringify(path.join(core,'components/ui/popover.tsx'))};
- export {useI18n,usePluginI18n,Checkbox,Input,Textarea,CopyButton,Codicon,Select,SelectTrigger,SelectValue,SelectContent,SelectItem,COMPOSER_AREAS,PALETTE_AREA,queryClient,pluginSettingsHref} from './tests/sdk-fixture.mjs';
+ export {useI18n,usePluginI18n,Checkbox,Input,Textarea,CopyButton,Codicon,Select,SelectTrigger,SelectValue,SelectContent,SelectItem,PALETTE_AREA,queryClient,pluginSettingsHref} from './tests/sdk-fixture.mjs';
+ // The legacy control fixture predates the 1.0.4+ composer session hook.
+ export const COMPOSER_AREAS={actions:'composer.actions',top:'composer.top'}, useComposerSession=()=>({sessionId:'runtime-1',storedSessionId:'saved-1'});
+ export const useGatewayActivationEpoch=undefined, gatewayActivationEpoch=undefined;
  export const host={state:{focusedSessionOwner:atom({connectionId:'local',profile:'default'}),focusedSessionId:atom('runtime-1'),focusedStoredSessionId:atom('saved-1'),connectionId:atom('local'),profile:atom('default'),busy:atom(false)},profileRoutes:async()=>[{connectionId:'local',profile:'default',targetProfile:'default',mode:'local'}],composer:{getDraft:()=>'',setDraft:()=>true},navigate:url=>{host.lastNavigation=url},requestProfile:async()=>{throw Error('unexpected request')}};`
  await mkdir('tests/.ui-fixture',{recursive:true})
  await build({entryPoints:['src/plugin.jsx'],outfile:'tests/.ui-fixture/native-launcher.mjs',bundle:true,format:'esm',platform:'node',banner:{js:"import {createRequire as fixtureRequire} from 'node:module';const require=fixtureRequire(import.meta.url);"},external:['react','react/jsx-runtime','react-dom','react-dom/client'],nodePaths:[path.join(source,'node_modules'),path.join(source,'apps/desktop/node_modules')],plugins:[{name:'native-fixture',setup(b){
@@ -62,7 +66,9 @@ test('native launcher focus ownership and explicit quick-record gestures',{skip:
   await act(async()=>{buttons[1].click();await new Promise(r=>setTimeout(r,20))})
   assert.equal(document.querySelectorAll('[data-smart-dictation-panel]').length,1,'switching composer keeps exactly one focus owner')
   await act(async()=>buttons[1].click())
-  await act(async()=>root.render(createElement('div',{},createElement(plugin.Launcher),createElement(plugin.Launcher),createElement(plugin.SettingsForm))))
+  const top=registrations.find(r=>r.area==='composer.top').render
+  const layout=mounted=>createElement('div',{},createElement(plugin.Launcher),createElement(plugin.Launcher),createElement(plugin.SettingsForm),mounted&&createElement(top))
+  await act(async()=>root.render(layout(false)))
   assert.equal(document.getElementById('sd-start-on-click').checked,false)
   await act(async()=>document.getElementById('sd-start-on-click').click())
   assert.equal(mediaRequests,0,'editing opt-in never starts media')
@@ -79,6 +85,10 @@ test('native launcher focus ownership and explicit quick-record gestures',{skip:
   await act(async()=>{registrations.find(r=>r.id==='open').data.run();await new Promise(r=>setTimeout(r,20))})
   assert.ok(plugin.fixtureHost.lastNavigation.includes('plugin=smart-dictation%3Asettings'))
   assert.equal(mediaRequests,0,'palette never starts media even with opt-in')
+  await act(async()=>{main[0].click();await new Promise(r=>setTimeout(r,20))})
+  assert.ok(document.querySelector('[data-smart-dictation-panel]').textContent.includes(locales.en.error_owner_unavailable))
+  assert.deepEqual({mediaRequests,requests},{mediaRequests:0,requests:0},'no top owner: visible refusal before preflight or microphone')
+  await act(async()=>root.render(layout(true)))
   await act(async()=>{main[0].click();main[0].click();await new Promise(r=>setTimeout(r,20))})
   assert.equal(mediaRequests,1,'rapid main clicks start only one recording')
   assert.equal(requests,1)

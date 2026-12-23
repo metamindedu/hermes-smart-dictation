@@ -156,54 +156,6 @@ function check(value, target) {
     if (Object.hasOwn(value,key) && value[key] !== expected) deny()
   }
 }
-function visibleText(row) {
-  let meta = row.display_metadata
-  if (typeof meta === 'string') {
-    try { meta = JSON.parse(meta) } catch { return '' }
-  }
-  if (meta != null && (typeof meta !== 'object' || Array.isArray(meta) || meta.model_only || meta.hidden ||
-      meta.error || meta.error_surface || meta.interrupted || meta.cancelled)) return ''
-  if (row.hidden || row.is_hidden || row.compacted || row.steer || row.reasoning === true || row.interrupted ||
-      row.cancelled || row.tool_calls?.length || row.function_call || (row.finish_reason && !['stop','end_turn'].includes(row.finish_reason)) ||
-      (row.channel && row.channel !== 'final') || (row.display_kind && !['text','message','final'].includes(row.display_kind))) return ''
-  // display_content is authoritative, even if deliberately empty or malformed.
-  const text = Object.hasOwn(row,'display_content') ? row.display_content : row.text
-  if (typeof text !== 'string') return ''
-  // Native history can include an invisible attachment expansion after the
-  // typed prompt (even a diff with no file reference). Strip *before* budget
-  // truncation; do not reintroduce directive paths from the hidden tail.
-  const prose = text.split(/^[ \t]*---[ \t]+(?:Attached Context|Context Warnings)[ \t]+---/im,1)[0].trim()
-  if (/^\[(?:Background process\s+\S+\s+heartbeat\s+#\d+|System(?: note)?:|IMPORTANT:|INTERNAL NOTIFICATION|ASYNC DELEGATION|Triggering message id:|Runtime note:)/im.test(prose)) return ''
-  if (/<\/?(?:think|thinking|analysis|reasoning|memory-context)\b|@(?:image|file|folder|terminal|tool|url):/i.test(prose)) return ''
-  // Do not try to recover text from media, skill scaffolds, or sidecars.
-  if (/data:\s*(?:image|audio|video|application)\/|;base64,|!\[[^\n]*\]\(|\bMEDIA:|\[(?:(?:Image|Audio|Video) attached|Video frames from|audio omitted:|screenshot\b|The user (?:sent|attached) (?:an audio|a video))/i.test(prose)) return ''
-  return prose
-}
-function displayRows(rows, target) {
-  if (!Array.isArray(rows)) throw new Error('context_unavailable')
-  const display = []
-  let question = '', answer = ''
-  const flush = () => {
-    if (question && answer) display.push({role:'user',text:question},{role:'assistant',text:answer})
-    question = ''; answer = ''
-  }
-  for (const row of rows) {
-    check(row,target)
-    if (row.role === 'user') {
-      flush(); question = visibleText(row)
-    } else if (row.role === 'assistant') {
-      // A later tool/interruption/hidden row invalidates any provisional text.
-      answer = visibleText(row)
-    } else {
-      answer = ''
-      if (row.role !== 'tool' && row.role !== 'function') question = ''
-    }
-  }
-  if (!target.busy) flush()
-  else display.push({role:'user',text:''}) // base selector trims this in-flight boundary
-  return display
-}
-
 // The host may substitute reasoning when final content is empty. Accept only
 // a complete, single-field JSON reply tied to this request, never free text.
 function responseContract(params) {
@@ -251,9 +203,13 @@ export class CloudController extends DictationController {
         this.deadline = 0 // close the dispatch window before awaiting the owner check
         return this.verify(g)
       },
-      getDraft:async key => {
+      getDraft:async address => {
         const g = this.generation
         await this.verify(g); this.assert(g)
+        // The SDK resolves the argument as a runtime ID first. A stored ID
+        // alone can alias another session. Send the verified live ID instead.
+        if (address !== this.target.storedId) deny()
+        const key = this.target.runtimeId
         const before = await host.composer.getDraft(key)
         await this.verify(g,this.state.phase !== 'preparing'); this.assert(g)
         // Registry IPC can outlive an edit. Never write against a draft read
@@ -262,7 +218,10 @@ export class CloudController extends DictationController {
         this.assert(g)
         return now === before ? now : null
       },
-      setDraft:(key,text) => host.composer.setDraft(key,text),
+      setDraft:(address,text) => {
+        if (address !== this.target.storedId) deny()
+        return host.composer.setDraft(this.target.runtimeId,text)
+      },
       status:target => checkCloudReady(env,target,this.binding,this.guard()),
       readSoul:async target => {
         const g = this.generation, guard = this.guard()
@@ -309,7 +268,10 @@ export class CloudController extends DictationController {
         const result = await host.requestProfile(route,method,params,timeout)
         guard(); check(result,target)
         if (method === 'session.info' && result.profile_name !== target.owner.profile) deny()
-        return method === 'session.history' ? {messages:displayRows(result.messages,target)} : result
+        if (method === 'session.info') return {title:result.title}
+        if (!Array.isArray(result.messages)) throw new Error('context_unavailable')
+        for (const row of result.messages) check(row,target)
+        return {messages:result.messages}
       },
       stopRecording:() => this.recorder.cancel()
     })

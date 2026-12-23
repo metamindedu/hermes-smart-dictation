@@ -4,28 +4,24 @@ import * as SDK from '@hermes/plugin-sdk'
 import { host, useValue, usePluginI18n, queryClient, Button, Codicon, Textarea, Popover, PopoverTrigger, PopoverContent } from '@hermes/plugin-sdk'
 import { CloudController, probeCloud, checkCloudReady, saved, selected } from './cloud.mjs'
 import { ID, targetKey, sameTarget, safeError } from './core.mjs'
+import { uniqueDraftSlot as unique } from './draft-slots.mjs'
 
 // Register *before* filtering by focus or preferences. The SDK draft bus accepts
 // either ID; a hidden or foreign-profile mount can answer for the same address.
-const registered = new WeakSet()
-function unique(entries, entry) {
-  const ids = [entry.runtimeId, entry.storedId]
-  return entries.includes(entry) && entries.every(other => other === entry ||
-    (!ids.includes(other.runtimeId) && !ids.includes(other.storedId)))
-}
-
 export function CloudSlot({runtime, capture, preferences}) {
   const slot = SDK.useComposerSession(), slots = runtime.cloudSlots
   const runtimeId = slot?.sessionId, storedId = typeof slot === 'string' ? slot : slot?.storedSessionId
-  const entry = useMemo(() => ({runtimeId, storedId}), [runtimeId, storedId])
+  const entry = useMemo(() => ({runtimeId, storedId, profile:slot?.profile, connectionId:slot?.connectionId}),
+    [runtimeId, storedId, slot?.profile, slot?.connectionId])
   useLayoutEffect(() => {
-    if (!registered.has(slots)) {
-      registered.add(slots)
-      runtime.ctx.onDispose(() => slots.set([]))
-    }
     slots.set([...slots.get(), entry])
     return () => slots.set(slots.get().filter(item => item !== entry))
-  }, [runtime, slots, entry])
+  }, [slots, entry])
+  return runtime.cloudSupported ? jsx(CloudBanner, {runtime, capture, preferences, entry}) : null
+}
+
+function CloudBanner({runtime, capture, preferences, entry}) {
+  const slots = runtime.cloudSlots, { runtimeId, storedId } = entry
   const entries = useValue(slots), status = useValue(host.state.gateway)
   const profile = useValue(host.state.gatewayProfile), version = useValue(preferences)
   useValue(host.state.focusedSessionOwner); useValue(host.state.focusedSessionId); useValue(host.state.focusedStoredSessionId)

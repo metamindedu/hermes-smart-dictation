@@ -38,25 +38,53 @@ export function textContent(content) {
   if (!Array.isArray(content)) return ''
   return content.filter(p => p && ['text', 'input_text', 'output_text'].includes(p.type) && typeof p.text === 'string').map(p => p.text).join('\n')
 }
-export function priorTurns(messages, count = 2, budget = 6000, inFlight = false) {
-  if (!Array.isArray(messages)) return []
-  if (inFlight) { const lastUser = messages.findLastIndex(m => m?.role === 'user'); if (lastUser >= 0) messages = messages.slice(0, lastUser) }
-  const pairs = []
-  let user = null
-  let assistant = null
-  const flush = () => { if (user && assistant) pairs.push([{ role: 'user', content: user }, { role: 'assistant', content: assistant }]); user = null; assistant = null }
-  for (const m of messages) {
-    if (!m || m.hidden || m.is_hidden || m.compacted || ['hidden', 'reasoning', 'commentary'].includes(m.display_kind) || ['analysis', 'commentary'].includes(m.channel) || m.role === 'system' || m.role === 'developer' || m.role === 'tool' || m.role === 'function') continue
-    // session.history emits native display rows with `text`, not model `content`.
-    // Keep only canonical visible text, never reasoning/detail sidecars. An
-    // explicitly empty/malformed display text must not fall back to private data.
-    const display = Object.hasOwn(m, 'text')
-    if (m.reasoning === true || (!display && m.reasoning)) continue
-    const text = display ? (typeof m.text === 'string' ? m.text : '') : textContent(m.content)
-    if (m.role === 'user') { flush(); user = text.trim().slice(-1800) || null }
-    else if (m.role === 'assistant' && user && !m.tool_calls?.length && !m.function_call && m.finish_reason !== 'tool_calls') { const t = text.trim(); if (t) assistant = t.slice(-1800) }
+function visibleText(row, allowLegacy) {
+  let meta = row.display_metadata
+  if (typeof meta === 'string') {
+    try { meta = JSON.parse(meta) } catch { return '' }
   }
-  flush()
+  if (meta != null && (typeof meta !== 'object' || Array.isArray(meta) || meta.model_only || meta.hidden ||
+      meta.error || meta.error_surface || meta.interrupted || meta.cancelled)) return ''
+  if (row.model_only || row.error || row.error_surface || row.hidden || row.is_hidden || row.compacted || row.steer || row.reasoning === true || row.interrupted ||
+      row.cancelled || row.tool_calls?.length || row.function_call || (row.finish_reason && !['stop','end_turn'].includes(row.finish_reason)) ||
+      (row.channel && row.channel !== 'final') || (row.display_kind && !['text','message','final'].includes(row.display_kind))) return ''
+  // display_content is authoritative, even if deliberately empty or malformed.
+  const text = Object.hasOwn(row,'display_content') ? row.display_content :
+    Object.hasOwn(row,'text') ? row.text : allowLegacy && !row.reasoning ? textContent(row.content) : ''
+  if (typeof text !== 'string') return ''
+  // Native history can include an invisible attachment expansion after the
+  // typed prompt (even a diff with no file reference). Strip *before* budget
+  // truncation; do not reintroduce directive paths from the hidden tail.
+  const prose = text.split(/^[ \t]*---[ \t]+(?:Attached Context|Context Warnings)[ \t]+---/im,1)[0].trim()
+  if (/^\[(?:Background process\s+\S+\s+heartbeat\s+#\d+|System(?: note)?:|IMPORTANT:|INTERNAL NOTIFICATION|ASYNC DELEGATION|Triggering message id:|Runtime note:)/im.test(prose)) return ''
+  if (/<\/?(?:think|thinking|analysis|reasoning|memory-context)\b|@(?:image|file|folder|terminal|tool|url):/i.test(prose)) return ''
+  // Do not try to recover text from media, skill scaffolds, or sidecars.
+  if (/data:\s*(?:image|audio|video|application)\/|;base64,|!\[[^\n]*\]\(|\bMEDIA:|\[(?:(?:Image|Audio|Video) attached|Video frames from|audio omitted:|screenshot\b|The user (?:sent|attached) (?:an audio|a video))/i.test(prose)) return ''
+  return prose
+}
+// Do not truncate until any hidden appendix and incomplete groups are gone.
+// Only legacy local histories can use model-shaped content instead of display rows.
+export function priorTurns(messages, count = 2, budget = 6000, inFlight = false, allowLegacy = true) {
+  if (!Array.isArray(messages)) return []
+  const pairs = []
+  let user = '', assistant = ''
+  const flush = () => {
+    if (user && assistant) pairs.push([{role:'user',content:user.slice(-1800)}, {role:'assistant',content:assistant.slice(-1800)}])
+    user = ''; assistant = ''
+  }
+  for (const row of messages) {
+    if (row?.role === 'user') {
+      flush(); user = visibleText(row,allowLegacy)
+    } else if (row?.role === 'assistant') {
+      // Never retain a provisional reply if the final row is interrupted,
+      // hidden, a tool call, malformed or not actually displayable.
+      assistant = visibleText(row,allowLegacy)
+    } else {
+      assistant = ''
+      if (!['tool','function'].includes(row?.role)) user = ''
+    }
+  }
+  if (!inFlight) flush()
   const selected = []
   let used = 0
   for (const pair of pairs.slice(-number(count, 2, 1, 5)).reverse()) {
@@ -90,13 +118,33 @@ export class DictationController {
   }
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn) }
   emit(patch) { if (this.disposed) return; this.state = { ...this.state, ...patch, pending: this.pending > 0 }; for (const fn of this.listeners) fn(this.state) }
-  current(g) { return !this.disposed && g === this.generation && sameTarget(this.target, this.d.capture()) && validLocalTarget(this.d.capture()) }
-  assert(g) { if (!this.current(g)) throw new Error('owner_unavailable') }
-  observeOwner() { if (this.target && (!sameTarget(this.target, this.d.capture()) || !validLocalTarget(this.d.capture())) && ['preparing', 'ready', 'recording', 'transcribing', 'correcting'].includes(this.state.phase)) this.cancel('owner_unavailable') }
+  ownsDraft(target) {
+    try { return !this.d.draftOwner || this.d.draftOwner(target) === true } catch { return false }
+  }
+  current(g) {
+    const live = this.d.capture()
+    return !this.disposed && g === this.generation && sameTarget(this.target,live) && validLocalTarget(live) && this.ownsDraft(this.target)
+  }
+  invalidateOwner() {
+    this.before = null; this.context = {}; this.target = null; this.route = null; this.cfg = null
+    this.state = {...this.state,raw:'',corrected:'',warnings:[],applied:null}
+    this.cancel('owner_unavailable')
+  }
+  assert(g) {
+    if (this.current(g)) return
+    if (g === this.generation && this.target && !this.disposed) this.invalidateOwner()
+    throw new Error('owner_unavailable')
+  }
+  observeOwner() {
+    if (this.target && !this.current(this.generation)) this.invalidateOwner()
+  }
   async prepare(value) {
     if (this.disposed || this.pending || ['preparing', 'recording', 'transcribing', 'correcting'].includes(this.state.phase)) throw new Error('busy')
     const initial = this.d.capture()
-    if (!validLocalTarget(initial)) throw new Error('owner_unavailable')
+    if (!validLocalTarget(initial) || !this.ownsDraft(initial)) {
+      this.invalidateOwner()
+      throw new Error('owner_unavailable')
+    }
     const g = ++this.generation
     this.target = Object.freeze({ ...initial, owner: Object.freeze({ ...initial.owner }) }); this.cfg = settings(value); this.resultMode = 'dictation'
     this.emit({ phase: 'preparing', raw: '', corrected: '', message: '', applied: null, warnings: [] })
@@ -113,7 +161,7 @@ export class DictationController {
       const tasks = []
       if (this.cfg.includeSoul) tasks.push(this.d.readSoul(this.target).then(r => { this.assert(g); if (!r?.ok || !responseOwned(r, initial.owner.profile) || typeof r.soul !== 'string') throw new Error('context_unavailable'); this.context.soul = r.soul.slice(0, 4000); if (r.truncated || r.soul.length > 4000) warnings.push('soul_truncated') }))
       if (this.cfg.includeTitle && initial.runtimeId) tasks.push(this.d.rpc(this.route, 'session.info', { session_id: initial.runtimeId, profile: initial.owner.profile }, 12000).then(r => { this.assert(g); if (r?.title !== null && typeof r?.title !== 'string') throw new Error('context_unavailable'); this.context.title = (r.title || '').slice(0, 300) }))
-      if (this.cfg.includeHistory && initial.runtimeId) tasks.push(this.d.rpc(this.route, 'session.history', { session_id: initial.runtimeId, profile: initial.owner.profile }, 15000).then(r => { this.assert(g); if (!Array.isArray(r?.messages)) throw new Error('context_unavailable'); this.context.history = priorTurns(r.messages, this.cfg.historyTurns, 6000, Boolean(initial.busy)) }))
+      if (this.cfg.includeHistory && initial.runtimeId) tasks.push(this.d.rpc(this.route, 'session.history', { session_id: initial.runtimeId, profile: initial.owner.profile }, 15000).then(r => { this.assert(g); if (!Array.isArray(r?.messages)) throw new Error('context_unavailable'); this.context.history = priorTurns(r.messages, this.cfg.historyTurns, 6000, Boolean(initial.busy), this.route.mode === 'local') }))
       if (!initial.runtimeId && (this.cfg.includeTitle || this.cfg.includeHistory)) warnings.push('fresh_context_missing')
       await Promise.all(tasks); this.assert(g)
       if (this.d.verifyOwner) { await this.d.verifyOwner(g); this.assert(g) }
@@ -135,6 +183,7 @@ export class DictationController {
   }
   async correctDraft(value) {
     const prepared = await this.prepare(value)
+    this.assert(prepared.generation)
     if (!this.before?.trim()) { this.emit({ phase: 'error', message: 'no_speech' }); return }
     this.resultMode = 'draft'
     return this.correct(this.before, prepared.generation)

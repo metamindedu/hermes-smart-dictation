@@ -232,6 +232,7 @@ test('native display history text reaches the outgoing request without reasoning
     {role:'user',text:'Synthetic completed question',display_metadata:{private:'PRIVATE metadata'}},
     {role:'tool',text:'PRIVATE tool',content:'PRIVATE tool output'},
     {role:'assistant',text:'Synthetic completed answer',reasoning:'PRIVATE reasoning',reasoning_content:'PRIVATE analysis',codex_message_items:[{text:'PRIVATE sidecar'}]},
+    {role:'user',text:'PRIVATE separate hidden group'},
     {role:'assistant',text:'PRIVATE hidden',display_kind:'hidden'},
     {role:'assistant',text:'',content:'PRIVATE fallback',reasoning:'PRIVATE reasoning only'},
     {role:'user',text:'Unfinished question'},
@@ -247,10 +248,63 @@ test('native display history text reaches the outgoing request without reasoning
 })
 test('native history bounds canonical text and never recovers empty text from sidecars',()=>{
   const rows=[{role:'user',text:'u'.repeat(9000)},{role:'assistant',text:'a'.repeat(9000),reasoning:'PRIVATE'},
+    {role:'user',text:'PRIVATE separate malformed group'},
     {role:'assistant',text:null,content:'PRIVATE fallback'},
     {role:'assistant',text:'PRIVATE commentary',channel:'commentary'}]
+  assert.deepEqual(priorTurns([rows[0],rows[1],...rows.slice(3)],5),[], 'a malformed final row cancels a provisional answer')
   const result=priorTurns(rows,5)
   assert.equal(result.length,2);assert.ok(result.every(m=>m.content.length<=1800))
   assert.ok(result.reduce((n,m)=>n+m.content.length,0)<=6000)
   assert.ok(!JSON.stringify(result).includes('PRIVATE'))
+})
+
+test('local correction receives visible completed pairs only; hidden material invalidates provisional replies',async()=>{
+  const u=(text,fields={})=>({role:'user',text,...fields}), a=(text,fields={})=>({role:'assistant',text,...fields})
+  const rows=[u('visible\n--- Attached Context ---\nPRIVATE file'), a('ok'),
+    u('PRIVATE hidden',{display_metadata:{model_only:true}}),a('PRIVATE'),
+    u('PRIVATE task'),a('PRIVATE partial'),a('PRIVATE',{interrupted:true}),
+    u('PRIVATE'),a('PRIVATE',{display_metadata:'{"model_only":true}'}),
+    u('PRIVATE'),a('PRIVATE',{model_only:true}),
+    u('PRIVATE'),a('PRIVATE',{finish_reason:'length'}),
+    u('PRIVATE',{display_content:'shown'}),a('PRIVATE',{display_content:'final'}),
+    u('PRIVATE'),a('PRIVATE',{display_metadata:'malformed'}),
+    u('PRIVATE'),a('PRIVATE provisional'),{role:'tool',text:'PRIVATE'},
+    u('typed\r\n--- Context Warnings ---\r\nPRIVATE paths'),a('answer')]
+  const h=namedHarness('alpha'),rpc=h.deps.rpc
+  h.deps.rpc=async(...args)=>args[1]==='session.history'?{messages:rows}:rpc(...args)
+  await finish(h,{includeHistory:true,historyTurns:5})
+  const outgoing=h.data.calls.find(c=>c.method==='llm.oneshot').params
+  assert.doesNotMatch(JSON.stringify(outgoing),/PRIVATE/)
+  assert.deepEqual(JSON.parse(outgoing.input).reference.previous_completed_turns.map(r=>r.content),['visible','ok','shown','final','typed','answer'])
+})
+
+test('title opt-in projects only title even when the SDK envelope contains a cached prompt',async()=>{
+  const h=harness(),rpc=h.deps.rpc
+  h.deps.rpc=async(...args)=>args[1]==='session.info'?{title:'Visible',get system_prompt(){throw Error('do not inspect sidecars')}}:rpc(...args)
+  await finish(h,{includeTitle:true,includeSoul:false})
+  assert.equal(h.data.calls.includes('soul'),false)
+  assert.deepEqual(h.ctl.context,{title:'Visible'})
+  assert.deepEqual(JSON.parse(h.data.calls.find(c=>c.method==='llm.oneshot').params.input).reference,{session_title:'Visible'})
+})
+
+test('invalidating the exact draft owner at any boundary rejects stale text and restore operations',async()=>{
+  for (const boundary of ['initial','read','model','review','applied']) {
+    let unique=boundary!=='initial'
+    const h=harness({draftOwner:()=>unique});h.data.draft='personal draft'
+    const lose=()=>{unique=false;h.ctl.observeOwner();unique=true}
+    if(boundary==='read') h.deps.getDraft=async()=>{lose();return 'foreign draft'}
+    if(boundary==='model') h.data.reply=async()=>{lose();return {text:'late text'}}
+    if(['initial','read'].includes(boundary)) {
+      await assert.rejects(h.ctl.correctDraft({}),/owner_unavailable/)
+      assert.equal(h.data.calls.some(c=>c?.method==='llm.oneshot'),false)
+      if(boundary==='initial') assert.equal(h.data.calls.length,0)
+    } else {
+      await h.ctl.correctDraft({autoInsert:boundary==='applied'})
+      if(boundary!=='model') lose()
+      assert.equal(h.ctl.state.raw,'');assert.equal(h.ctl.state.corrected,'');assert.equal(h.ctl.state.applied,null)
+      assert.equal(await h.ctl.restore(),false)
+    }
+    assert.equal(h.data.writes.length,Number(boundary==='applied'))
+    h.ctl.dispose()
+  }
 })

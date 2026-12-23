@@ -8,6 +8,7 @@ import { ModelSettings } from './model-settings.jsx'
 import { OwnerBackend } from './backend.mjs'
 import * as CloudSDK from '@hermes/plugin-sdk'
 import { CloudSlot } from './cloud-ui.jsx'
+import { ownsLocalDraft } from './draft-slots.mjs'
 import { nonLocal } from './cloud.mjs'
 import { SetupGuide } from './setup-guide.jsx'
 import { NativeStatus } from './native-ui.jsx'
@@ -270,24 +271,38 @@ export default {
     ctx.addEventListener?.(window,'storage',event=>{if(preferenceEventRelevant(event.key,capture().owner?.connectionId))preferencesVersion.set(preferencesVersion.get()+1)})
     const backend = new OwnerBackend(ctx, capture, queryClient)
     runtime.backend = backend
-    if (typeof COMPOSER_AREAS.top === 'string' && typeof CloudSDK.useComposerSession === 'function' &&
-        typeof CloudSDK.useGatewayActivationEpoch === 'function' && typeof CloudSDK.gatewayActivationEpoch === 'function' &&
-        host.state.gateway && host.state.gatewayProfile && host.getGateway && host.connections) {
-      runtime.cloudSlots = atom([])
+    // Count every top mount even without Cloud support. No hook or no mount
+    // leaves the registry empty; actions and Settings are not ownership proof.
+    const slots = atom([])
+    runtime.cloudSlots = slots
+    ctx.onDispose(() => slots.set([]))
+    if (typeof COMPOSER_AREAS.top === 'string' && typeof CloudSDK.useComposerSession === 'function') {
+      runtime.cloudSupported = Boolean(typeof CloudSDK.useGatewayActivationEpoch === 'function' && typeof CloudSDK.gatewayActivationEpoch === 'function' &&
+        host.state.gateway && host.state.gatewayProfile && host.getGateway && host.connections)
       ctx.register({id:'cloud-contextual',area:COMPOSER_AREAS.top,order:35,render:()=>jsx(CloudSlot,{runtime,capture,preferences:preferencesVersion})})
     }
+    const focus = [host.state.focusedSessionOwner, host.state.focusedSessionId, host.state.focusedStoredSessionId, host.state.connectionId, host.state.profile]
+    if (host.state.gatewayProfile) focus.push(host.state.gatewayProfile)
+    const observable = focus.every(state => typeof state?.subscribe === 'function')
     const controller = new DictationController({
       capture, routes: () => host.profileRoutes(),
+      draftOwner: target => observable && (!host.state.gatewayProfile || host.state.gatewayProfile.get() === target.owner.profile) &&
+        target.runtimeId === host.state.focusedSessionId.get() &&
+        target.storedId === host.state.focusedStoredSessionId.get() && ownsLocalDraft(slots.get(), target),
       status: target => backend.request(target, '/status', { timeoutMs: 12000 }),
       readSoul: target => backend.request(target, '/soul', { timeoutMs: 12000 }),
       rpc: (route, method, params, timeout) => host.requestProfile(route, method, params, timeout),
-      getDraft: id => host.composer.getDraft(id),
-      setDraft: (id, text) => host.composer.setDraft(id, text),
+      // The SDK maps a runtime address to both IDs. Passing a stored ID as
+      // a runtime key could also resolve a stale, unrelated session alias.
+      getDraft: id => host.composer.getDraft(controller.target.runtimeId ?? id),
+      setDraft: (id, text) => host.composer.setDraft(controller.target.runtimeId ?? id, text),
 
       transcribe: (blob, target, g) => backend.transcribe(blob, target, () => controller.assert(g), controller.backend),
       stopRecording: () => runtime.recorder?.cancel()
     }); runtime.controller = controller; runtime.recorder = new RecorderCoordinator(controller)
-    for (const state of [host.state.focusedSessionOwner, host.state.focusedSessionId, host.state.focusedStoredSessionId, host.state.connectionId, host.state.profile]) if (state?.subscribe) ctx.onDispose(state.subscribe(() => {controller.observeOwner();runtime.readiness.observeOwner()}))
+    // Observe each transition synchronously, including A → B → A in a single React batch.
+    ctx.onDispose(slots.subscribe(() => controller.observeOwner()))
+    for (const state of focus) if (state?.subscribe) ctx.onDispose(state.subscribe(() => {controller.observeOwner();runtime.readiness.observeOwner()}))
     ctx.register({ id: 'launcher', area: COMPOSER_AREAS.actions, order: 35, render: () => jsx(Launcher, {}) })
     ctx.register({ id: 'open', area: PALETTE_AREA, data: { id: 'smart-dictation.open', label: ctx.i18n.t('palette'), keywords: ['dictation', 'voice', '받아쓰기', '교정'], run: () => openSettings(runtime) } })
     ctx.register({ id: 'advanced', area: PALETTE_AREA, data: { id: 'smart-dictation.advanced', label: ctx.i18n.t('paletteAdvanced'), keywords: ['context', 'review', '문맥', '고급'], run: () => openSettings(runtime, true) } })

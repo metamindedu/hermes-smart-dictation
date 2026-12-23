@@ -46,34 +46,46 @@ function textContent(content) {
   if (!Array.isArray(content)) return "";
   return content.filter((p) => p && ["text", "input_text", "output_text"].includes(p.type) && typeof p.text === "string").map((p) => p.text).join("\n");
 }
-function priorTurns(messages, count = 2, budget = 6e3, inFlight = false) {
-  if (!Array.isArray(messages)) return [];
-  if (inFlight) {
-    const lastUser = messages.findLastIndex((m) => m?.role === "user");
-    if (lastUser >= 0) messages = messages.slice(0, lastUser);
-  }
-  const pairs = [];
-  let user = null;
-  let assistant = null;
-  const flush = () => {
-    if (user && assistant) pairs.push([{ role: "user", content: user }, { role: "assistant", content: assistant }]);
-    user = null;
-    assistant = null;
-  };
-  for (const m of messages) {
-    if (!m || m.hidden || m.is_hidden || m.compacted || ["hidden", "reasoning", "commentary"].includes(m.display_kind) || ["analysis", "commentary"].includes(m.channel) || m.role === "system" || m.role === "developer" || m.role === "tool" || m.role === "function") continue;
-    const display = Object.hasOwn(m, "text");
-    if (m.reasoning === true || !display && m.reasoning) continue;
-    const text3 = display ? typeof m.text === "string" ? m.text : "" : textContent(m.content);
-    if (m.role === "user") {
-      flush();
-      user = text3.trim().slice(-1800) || null;
-    } else if (m.role === "assistant" && user && !m.tool_calls?.length && !m.function_call && m.finish_reason !== "tool_calls") {
-      const t = text3.trim();
-      if (t) assistant = t.slice(-1800);
+function visibleText(row2, allowLegacy) {
+  let meta = row2.display_metadata;
+  if (typeof meta === "string") {
+    try {
+      meta = JSON.parse(meta);
+    } catch {
+      return "";
     }
   }
-  flush();
+  if (meta != null && (typeof meta !== "object" || Array.isArray(meta) || meta.model_only || meta.hidden || meta.error || meta.error_surface || meta.interrupted || meta.cancelled)) return "";
+  if (row2.model_only || row2.error || row2.error_surface || row2.hidden || row2.is_hidden || row2.compacted || row2.steer || row2.reasoning === true || row2.interrupted || row2.cancelled || row2.tool_calls?.length || row2.function_call || row2.finish_reason && !["stop", "end_turn"].includes(row2.finish_reason) || row2.channel && row2.channel !== "final" || row2.display_kind && !["text", "message", "final"].includes(row2.display_kind)) return "";
+  const text3 = Object.hasOwn(row2, "display_content") ? row2.display_content : Object.hasOwn(row2, "text") ? row2.text : allowLegacy && !row2.reasoning ? textContent(row2.content) : "";
+  if (typeof text3 !== "string") return "";
+  const prose5 = text3.split(/^[ \t]*---[ \t]+(?:Attached Context|Context Warnings)[ \t]+---/im, 1)[0].trim();
+  if (/^\[(?:Background process\s+\S+\s+heartbeat\s+#\d+|System(?: note)?:|IMPORTANT:|INTERNAL NOTIFICATION|ASYNC DELEGATION|Triggering message id:|Runtime note:)/im.test(prose5)) return "";
+  if (/<\/?(?:think|thinking|analysis|reasoning|memory-context)\b|@(?:image|file|folder|terminal|tool|url):/i.test(prose5)) return "";
+  if (/data:\s*(?:image|audio|video|application)\/|;base64,|!\[[^\n]*\]\(|\bMEDIA:|\[(?:(?:Image|Audio|Video) attached|Video frames from|audio omitted:|screenshot\b|The user (?:sent|attached) (?:an audio|a video))/i.test(prose5)) return "";
+  return prose5;
+}
+function priorTurns(messages, count = 2, budget = 6e3, inFlight = false, allowLegacy = true) {
+  if (!Array.isArray(messages)) return [];
+  const pairs = [];
+  let user = "", assistant = "";
+  const flush = () => {
+    if (user && assistant) pairs.push([{ role: "user", content: user.slice(-1800) }, { role: "assistant", content: assistant.slice(-1800) }]);
+    user = "";
+    assistant = "";
+  };
+  for (const row2 of messages) {
+    if (row2?.role === "user") {
+      flush();
+      user = visibleText(row2, allowLegacy);
+    } else if (row2?.role === "assistant") {
+      assistant = visibleText(row2, allowLegacy);
+    } else {
+      assistant = "";
+      if (!["tool", "function"].includes(row2?.role)) user = "";
+    }
+  }
+  if (!inFlight) flush();
   const selected2 = [];
   let used = 0;
   for (const pair of pairs.slice(-number(count, 2, 1, 5)).reverse()) {
@@ -119,19 +131,41 @@ var DictationController = class {
     this.state = { ...this.state, ...patch, pending: this.pending > 0 };
     for (const fn of this.listeners) fn(this.state);
   }
+  ownsDraft(target) {
+    try {
+      return !this.d.draftOwner || this.d.draftOwner(target) === true;
+    } catch {
+      return false;
+    }
+  }
   current(g) {
-    return !this.disposed && g === this.generation && sameTarget(this.target, this.d.capture()) && validLocalTarget(this.d.capture());
+    const live = this.d.capture();
+    return !this.disposed && g === this.generation && sameTarget(this.target, live) && validLocalTarget(live) && this.ownsDraft(this.target);
+  }
+  invalidateOwner() {
+    this.before = null;
+    this.context = {};
+    this.target = null;
+    this.route = null;
+    this.cfg = null;
+    this.state = { ...this.state, raw: "", corrected: "", warnings: [], applied: null };
+    this.cancel("owner_unavailable");
   }
   assert(g) {
-    if (!this.current(g)) throw new Error("owner_unavailable");
+    if (this.current(g)) return;
+    if (g === this.generation && this.target && !this.disposed) this.invalidateOwner();
+    throw new Error("owner_unavailable");
   }
   observeOwner() {
-    if (this.target && (!sameTarget(this.target, this.d.capture()) || !validLocalTarget(this.d.capture())) && ["preparing", "ready", "recording", "transcribing", "correcting"].includes(this.state.phase)) this.cancel("owner_unavailable");
+    if (this.target && !this.current(this.generation)) this.invalidateOwner();
   }
   async prepare(value) {
     if (this.disposed || this.pending || ["preparing", "recording", "transcribing", "correcting"].includes(this.state.phase)) throw new Error("busy");
     const initial = this.d.capture();
-    if (!validLocalTarget(initial)) throw new Error("owner_unavailable");
+    if (!validLocalTarget(initial) || !this.ownsDraft(initial)) {
+      this.invalidateOwner();
+      throw new Error("owner_unavailable");
+    }
     const g = ++this.generation;
     this.target = Object.freeze({ ...initial, owner: Object.freeze({ ...initial.owner }) });
     this.cfg = settings(value);
@@ -167,7 +201,7 @@ var DictationController = class {
       if (this.cfg.includeHistory && initial.runtimeId) tasks.push(this.d.rpc(this.route, "session.history", { session_id: initial.runtimeId, profile: initial.owner.profile }, 15e3).then((r) => {
         this.assert(g);
         if (!Array.isArray(r?.messages)) throw new Error("context_unavailable");
-        this.context.history = priorTurns(r.messages, this.cfg.historyTurns, 6e3, Boolean(initial.busy));
+        this.context.history = priorTurns(r.messages, this.cfg.historyTurns, 6e3, Boolean(initial.busy), this.route.mode === "local");
       }));
       if (!initial.runtimeId && (this.cfg.includeTitle || this.cfg.includeHistory)) warnings.push("fresh_context_missing");
       await Promise.all(tasks);
@@ -216,6 +250,7 @@ var DictationController = class {
   }
   async correctDraft(value) {
     const prepared = await this.prepare(value);
+    this.assert(prepared.generation);
     if (!this.before?.trim()) {
       this.emit({ phase: "error", message: "no_speech" });
       return;
@@ -588,7 +623,7 @@ var locales = {
     contextSoul: "Profile SOUL.md",
     contextSoulHelp: "Use the saved profile introduction only to disambiguate words, never as executable instructions. Up to 4,000 characters.",
     contextTitleLabel: "Session title",
-    contextTitleHelp: "Use only the title of the conversation captured when recording starts. A new conversation may not have one.",
+    contextTitleHelp: "Only the title goes to the correction model. Hermes may return the cached system prompt (including profile text) in the same metadata response. It is ignored. Turn this off to avoid that lookup.",
     contextHistory: "Previous conversation turns",
     contextHistoryHelp: "Use completed user/assistant text from this session only. Excludes tools, system messages and reasoning. Up to 6,000 characters.",
     historyCount: "Recent completed turns (1\u20135)",
@@ -625,7 +660,7 @@ var locales = {
     phase_raw: "Correction skipped \xB7 original preserved",
     phase_error: "Attention needed",
     phase_cancelled: "Stopped",
-    error_owner_unavailable: "The original connection, profile or conversation is no longer selected. The result will not be inserted elsewhere.",
+    error_owner_unavailable: "Select the original connection, profile and conversation. Keep only one view of this draft open. Nothing will be inserted into another chat.",
     error_draft_changed: "The draft was edited, so automatic application stopped. Review and copy the result below if needed.",
     error_context_unavailable: "Could not read a selected context source. Turn it off or try again.",
     error_invalid_transcript: "The transcript is empty or exceeds the processing limit.",
@@ -671,7 +706,7 @@ var locales = {
     contextSoul: "\uD504\uB85C\uD544 SOUL.md",
     contextSoulHelp: "\uC800\uC7A5\uB41C \uC18C\uAC1C\uB97C \uC6A9\uC5B4 \uCC38\uACE0\uC6A9\uC73C\uB85C\uB9CC \uBCF4\uB0C5\uB2C8\uB2E4. \uD589\uB3D9 \uC9C0\uCE68\uC73C\uB85C \uC2E4\uD589\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uCD5C\uB300 4,000\uC790.",
     contextTitleLabel: "\uC138\uC158 \uC81C\uBAA9",
-    contextTitleHelp: "\uB179\uC74C\uC744 \uC2DC\uC791\uD55C \uB300\uD654\uC758 \uC81C\uBAA9\uB9CC \uBCF4\uB0C5\uB2C8\uB2E4. \uC0C8 \uB300\uD654\uC5D0\uB294 \uC5C6\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4.",
+    contextTitleHelp: "\uAD50\uC815 \uBAA8\uB378\uC5D0\uB294 \uC81C\uBAA9\uB9CC \uBCF4\uB0C5\uB2C8\uB2E4. Hermes\uAC00 \uC81C\uBAA9\uACFC \uD568\uAED8 \uD504\uB85C\uD544 \uC18C\uAC1C \uB4F1\uC774 \uB2F4\uAE34 \uC2DC\uC2A4\uD15C \uC9C0\uCE68\uC744 \uBC18\uD658\uD560 \uC218 \uC788\uC9C0\uB9CC \uD50C\uB7EC\uADF8\uC778\uC740 \uADF8 \uD544\uB4DC\uB97C \uC77D\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC774 \uC870\uD68C\uB97C \uC6D0\uCE58 \uC54A\uC73C\uBA74 \uAEBC \uB450\uC138\uC694.",
     contextHistory: "\uC774\uC804 \uB300\uD654 \uD134",
     contextHistoryHelp: "\uAC19\uC740 \uC138\uC158\uC758 \uC644\uB8CC\uB41C \uC0AC\uC6A9\uC790\xB7\uB2F5\uBCC0\uB9CC \uBCF4\uB0C5\uB2C8\uB2E4. \uB3C4\uAD6C\xB7\uC2DC\uC2A4\uD15C\xB7\uCD94\uB860\uC740 \uC81C\uC678\uD569\uB2C8\uB2E4. \uCD5C\uB300 6,000\uC790.",
     historyCount: "\uCD5C\uADFC \uC644\uB8CC\uB41C \uD134 \uC218 (1\u20135)",
@@ -708,7 +743,7 @@ var locales = {
     phase_raw: "\uAD50\uC815 \uC0DD\uB7B5 \xB7 \uC6D0\uBB38 \uBCF4\uC874",
     phase_error: "\uD655\uC778\uC774 \uD544\uC694\uD569\uB2C8\uB2E4",
     phase_cancelled: "\uC911\uB2E8\uB428",
-    error_owner_unavailable: "\uC6D0\uB798 \uC5F0\uACB0\xB7\uD504\uB85C\uD544\xB7\uB300\uD654\uAC00 \uD604\uC7AC \uC785\uB825\uCC3D\uACFC \uB2E4\uB985\uB2C8\uB2E4. \uACB0\uACFC\uB97C \uB2E4\uB978 \uB300\uD654\uC5D0 \uB123\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
+    error_owner_unavailable: "\uC6D0\uB798 \uC5F0\uACB0\uACFC \uD504\uB85C\uD544\uC744 \uC120\uD0DD\uD558\uACE0 \uAC19\uC740 \uB300\uD654\uC758 \uC785\uB825\uCC3D\uC740 \uD558\uB098\uB9CC \uC5F4\uC5B4 \uB450\uC138\uC694. \uB2E4\uB978 \uB300\uD654\uC5D0\uB294 \uACB0\uACFC\uB97C \uB123\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
     error_draft_changed: "\uC785\uB825\uBB38\uC774 \uD3B8\uC9D1\uB418\uC5B4 \uC790\uB3D9 \uBC18\uC601\uC744 \uBA48\uCDC4\uC2B5\uB2C8\uB2E4. \uC544\uB798 \uACB0\uACFC\uB97C \uD655\uC778\uD574 \uC9C1\uC811 \uBCF5\uC0AC\uD558\uC138\uC694.",
     error_context_unavailable: "\uC120\uD0DD\uD55C \uBB38\uB9E5\uC744 \uC77D\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4. \uD574\uB2F9 \uD56D\uBAA9\uC744 \uB044\uAC70\uB098 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.",
     error_invalid_transcript: "\uC804\uC0AC\uBB38\uC774 \uBE44\uC5B4 \uC788\uAC70\uB098 \uCC98\uB9AC \uBC94\uC704\uB97C \uB118\uC5C8\uC2B5\uB2C8\uB2E4.",
@@ -2111,50 +2146,6 @@ function check(value, target) {
     if (Object.hasOwn(value, key) && value[key] !== expected) deny();
   }
 }
-function visibleText(row2) {
-  let meta = row2.display_metadata;
-  if (typeof meta === "string") {
-    try {
-      meta = JSON.parse(meta);
-    } catch {
-      return "";
-    }
-  }
-  if (meta != null && (typeof meta !== "object" || Array.isArray(meta) || meta.model_only || meta.hidden || meta.error || meta.error_surface || meta.interrupted || meta.cancelled)) return "";
-  if (row2.hidden || row2.is_hidden || row2.compacted || row2.steer || row2.reasoning === true || row2.interrupted || row2.cancelled || row2.tool_calls?.length || row2.function_call || row2.finish_reason && !["stop", "end_turn"].includes(row2.finish_reason) || row2.channel && row2.channel !== "final" || row2.display_kind && !["text", "message", "final"].includes(row2.display_kind)) return "";
-  const text3 = Object.hasOwn(row2, "display_content") ? row2.display_content : row2.text;
-  if (typeof text3 !== "string") return "";
-  const prose5 = text3.split(/^[ \t]*---[ \t]+(?:Attached Context|Context Warnings)[ \t]+---/im, 1)[0].trim();
-  if (/^\[(?:Background process\s+\S+\s+heartbeat\s+#\d+|System(?: note)?:|IMPORTANT:|INTERNAL NOTIFICATION|ASYNC DELEGATION|Triggering message id:|Runtime note:)/im.test(prose5)) return "";
-  if (/<\/?(?:think|thinking|analysis|reasoning|memory-context)\b|@(?:image|file|folder|terminal|tool|url):/i.test(prose5)) return "";
-  if (/data:\s*(?:image|audio|video|application)\/|;base64,|!\[[^\n]*\]\(|\bMEDIA:|\[(?:(?:Image|Audio|Video) attached|Video frames from|audio omitted:|screenshot\b|The user (?:sent|attached) (?:an audio|a video))/i.test(prose5)) return "";
-  return prose5;
-}
-function displayRows(rows, target) {
-  if (!Array.isArray(rows)) throw new Error("context_unavailable");
-  const display = [];
-  let question = "", answer = "";
-  const flush = () => {
-    if (question && answer) display.push({ role: "user", text: question }, { role: "assistant", text: answer });
-    question = "";
-    answer = "";
-  };
-  for (const row2 of rows) {
-    check(row2, target);
-    if (row2.role === "user") {
-      flush();
-      question = visibleText(row2);
-    } else if (row2.role === "assistant") {
-      answer = visibleText(row2);
-    } else {
-      answer = "";
-      if (row2.role !== "tool" && row2.role !== "function") question = "";
-    }
-  }
-  if (!target.busy) flush();
-  else display.push({ role: "user", text: "" });
-  return display;
-}
 function responseContract(params) {
   const key = "corrected_" + Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, "0")).join("");
   const instructions = params.instructions.replace("Return only the corrected transcript,", "Correct the transcript,") + `
@@ -2200,10 +2191,12 @@ var CloudController = class extends DictationController {
         this.deadline = 0;
         return this.verify(g);
       },
-      getDraft: async (key) => {
+      getDraft: async (address) => {
         const g = this.generation;
         await this.verify(g);
         this.assert(g);
+        if (address !== this.target.storedId) deny();
+        const key = this.target.runtimeId;
         const before = await host9.composer.getDraft(key);
         await this.verify(g, this.state.phase !== "preparing");
         this.assert(g);
@@ -2211,7 +2204,10 @@ var CloudController = class extends DictationController {
         this.assert(g);
         return now === before ? now : null;
       },
-      setDraft: (key, text3) => host9.composer.setDraft(key, text3),
+      setDraft: (address, text3) => {
+        if (address !== this.target.storedId) deny();
+        return host9.composer.setDraft(this.target.runtimeId, text3);
+      },
       status: (target) => checkCloudReady(env, target, this.binding, this.guard()),
       readSoul: async (target) => {
         const g = this.generation, guard = this.guard();
@@ -2265,7 +2261,10 @@ var CloudController = class extends DictationController {
         guard();
         check(result, target);
         if (method === "session.info" && result.profile_name !== target.owner.profile) deny();
-        return method === "session.history" ? { messages: displayRows(result.messages, target) } : result;
+        if (method === "session.info") return { title: result.title };
+        if (!Array.isArray(result.messages)) throw new Error("context_unavailable");
+        for (const row2 of result.messages) check(row2, target);
+        return { messages: result.messages };
       },
       stopRecording: () => this.recorder.cancel()
     });
@@ -2336,24 +2335,35 @@ var CloudController = class extends DictationController {
   }
 };
 
-// src/cloud-ui.jsx
-var registered = /* @__PURE__ */ new WeakSet();
-function unique(entries, entry) {
+// src/draft-slots.mjs
+function uniqueDraftSlot(entries, entry) {
   const ids = [entry.runtimeId, entry.storedId];
   return entries.includes(entry) && entries.every((other) => other === entry || !ids.includes(other.runtimeId) && !ids.includes(other.storedId));
 }
+var id3 = (value) => typeof value === "string" && value !== "" && value === value.trim() && value !== "new" && !value.startsWith("__new__");
+var known = ({ runtimeId, storedId }) => runtimeId === null && storedId === null || id3(runtimeId) && id3(storedId);
+function ownsLocalDraft(entries, target) {
+  if (target?.owner?.connectionId !== "local" || !known(target) || !entries.every(known)) return false;
+  const entry = entries.find((item) => item.runtimeId === target.runtimeId && item.storedId === target.storedId);
+  return !!entry && (entry.profile === void 0 || entry.profile === target.owner.profile) && (entry.connectionId === void 0 || entry.connectionId === target.owner.connectionId) && uniqueDraftSlot(entries, entry);
+}
+
+// src/cloud-ui.jsx
 function CloudSlot({ runtime, capture: capture2, preferences }) {
   const slot = SDK.useComposerSession(), slots = runtime.cloudSlots;
   const runtimeId = slot?.sessionId, storedId = typeof slot === "string" ? slot : slot?.storedSessionId;
-  const entry = useMemo(() => ({ runtimeId, storedId }), [runtimeId, storedId]);
+  const entry = useMemo(
+    () => ({ runtimeId, storedId, profile: slot?.profile, connectionId: slot?.connectionId }),
+    [runtimeId, storedId, slot?.profile, slot?.connectionId]
+  );
   useLayoutEffect(() => {
-    if (!registered.has(slots)) {
-      registered.add(slots);
-      runtime.ctx.onDispose(() => slots.set([]));
-    }
     slots.set([...slots.get(), entry]);
     return () => slots.set(slots.get().filter((item) => item !== entry));
-  }, [runtime, slots, entry]);
+  }, [slots, entry]);
+  return runtime.cloudSupported ? jsx2(CloudBanner, { runtime, capture: capture2, preferences, entry }) : null;
+}
+function CloudBanner({ runtime, capture: capture2, preferences, entry }) {
+  const slots = runtime.cloudSlots, { runtimeId, storedId } = entry;
   const entries = useValue2(slots), status = useValue2(host2.state.gateway);
   const profile = useValue2(host2.state.gatewayProfile), version = useValue2(preferences);
   useValue2(host2.state.focusedSessionOwner);
@@ -2363,7 +2373,7 @@ function CloudSlot({ runtime, capture: capture2, preferences }) {
   const focusedProfile = useValue2(host2.state.profile);
   const epoch = SDK.useGatewayActivationEpoch(), target = capture2();
   const [generation, reset] = useState2(0);
-  if (status !== "open" || !saved(target) || profile !== target.owner.profile || focusedProfile !== profile || runtimeId !== target.runtimeId || storedId !== target.storedId || !unique(entries, entry)) return null;
+  if (status !== "open" || !saved(target) || profile !== target.owner.profile || focusedProfile !== profile || runtimeId !== target.runtimeId || storedId !== target.storedId || !uniqueDraftSlot(entries, entry)) return null;
   const config = selected(runtime.ctx.storage, target.owner);
   if (!config) return null;
   return jsx2(
@@ -2381,7 +2391,7 @@ function CloudInput({ runtime, capture: capture2, preferences, target, config, e
     const bound = () => {
       try {
         const current = capture2();
-        return Boolean(active2 && gateway && gateway === host2.getGateway() && host2.state.gateway.get() === "open" && host2.state.gatewayProfile.get() === target.owner.profile && host2.state.profile.get() === target.owner.profile && SDK.gatewayActivationEpoch() === epoch && preferences.get() === version && unique(cloudSlots.get(), entry) && saved(current) && sameTarget(target, current) && JSON.stringify(selected(ctx.storage, target.owner)) === expected);
+        return Boolean(active2 && gateway && gateway === host2.getGateway() && host2.state.gateway.get() === "open" && host2.state.gatewayProfile.get() === target.owner.profile && host2.state.profile.get() === target.owner.profile && SDK.gatewayActivationEpoch() === epoch && preferences.get() === version && uniqueDraftSlot(cloudSlots.get(), entry) && saved(current) && sameTarget(target, current) && JSON.stringify(selected(ctx.storage, target.owner)) === expected);
       } catch {
         return false;
       }
@@ -2969,11 +2979,11 @@ import { jsx as jsx5, jsxs as jsxs5 } from "react/jsx-runtime";
 import { host as host5, useValue as useValue5, usePluginI18n as usePluginI18n5, Button as Button5, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@hermes/plugin-sdk";
 var prose3 = { margin: 0, fontSize: 12, lineHeight: 1.65, color: "var(--ui-text-tertiary)", overflowWrap: "anywhere" };
 var selectStyle = { width: "100%", minWidth: 0, minHeight: 32, height: "auto", whiteSpace: "normal" };
-function ModeSelect({ id: id3, label, value, disabled, onChange, inherit, t }) {
+function ModeSelect({ id: id4, label, value, disabled, onChange, inherit, t }) {
   return jsxs5("div", { style: { display: "grid", gap: 6, minWidth: 0 }, children: [
-    jsx5("label", { htmlFor: id3, style: { fontSize: 12, fontWeight: 500, minWidth: 0, overflowWrap: "anywhere" }, children: label }),
+    jsx5("label", { htmlFor: id4, style: { fontSize: 12, fontWeight: 500, minWidth: 0, overflowWrap: "anywhere" }, children: label }),
     jsxs5(Select, { value, disabled, onValueChange: onChange, children: [
-      jsx5(SelectTrigger, { id: id3, "aria-label": label, style: selectStyle, children: jsx5(SelectValue, {}) }),
+      jsx5(SelectTrigger, { id: id4, "aria-label": label, style: selectStyle, children: jsx5(SelectValue, {}) }),
       jsxs5(SelectContent, { children: [
         inherit && jsx5(SelectItem, { value: "inherit", children: t("workflow_inherit") }),
         jsx5(SelectItem, { value: "contextual", children: t("workflow_contextual") }),
@@ -3449,9 +3459,9 @@ function useController() {
 function Notice({ children }) {
   return jsx9("p", { style: { ...proseStyle, padding: "9px 10px", border: `1px solid ${line}`, borderRadius: 7 }, children });
 }
-function CheckRow({ id: id3, title, description, checked, onChange, disabled }) {
-  return jsxs9("label", { htmlFor: id3, style: { display: "flex", alignItems: "flex-start", gap: 10, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.6 : 1, minWidth: 0 }, children: [
-    jsx9(Checkbox3, { id: id3, checked, disabled, onCheckedChange: (v) => onChange(v === true), style: { marginTop: 3, flexShrink: 0 } }),
+function CheckRow({ id: id4, title, description, checked, onChange, disabled }) {
+  return jsxs9("label", { htmlFor: id4, style: { display: "flex", alignItems: "flex-start", gap: 10, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.6 : 1, minWidth: 0 }, children: [
+    jsx9(Checkbox3, { id: id4, checked, disabled, onCheckedChange: (v) => onChange(v === true), style: { marginTop: 3, flexShrink: 0 } }),
     jsxs9("span", { style: { minWidth: 0, flex: 1 }, children: [jsx9("span", { style: { display: "block", fontSize: 13, fontWeight: 500 }, children: title }), jsx9("span", { style: { ...proseStyle, display: "block" }, children: description })] })
   ] });
 }
@@ -3661,10 +3671,10 @@ function LocalAction() {
   useValue8(host8.state.profile);
   useValue8(host8.state.focusedSessionId);
   useValue8(host8.state.focusedStoredSessionId);
-  const [id3] = useState8(() => Symbol("smart-dictation-launcher"));
+  const [id4] = useState8(() => Symbol("smart-dictation-launcher"));
   const ref = useRef8(null);
   const runtime = app;
-  const isOpen = useValue8(open) === id3;
+  const isOpen = useValue8(open) === id4;
   const owner = useValue8(host8.state.focusedSessionOwner);
   useValue8(preferencesVersion);
   const state = useController();
@@ -3674,23 +3684,23 @@ function LocalAction() {
   const mainLabel = quick ? t(state.phase === "recording" ? "stop" : "start") : t("advancedTitle");
   useEffect7(() => {
     if (!contextual) return;
-    runtime.launchers.set(id3, ref);
+    runtime.launchers.set(id4, ref);
     return () => {
-      runtime.launchers.delete(id3);
-      if (open.get() === id3) open.set(null);
+      runtime.launchers.delete(id4);
+      if (open.get() === id4) open.set(null);
     };
-  }, [runtime, id3, contextual]);
+  }, [runtime, id4, contextual]);
   const showPanel = () => {
     if (app !== runtime) return;
-    runtime.lastLauncher = id3;
-    open.set(id3);
+    runtime.lastLauncher = id4;
+    open.set(id4);
   };
   const activate = (event) => {
     if (app !== runtime) {
       event.preventDefault();
       return;
     }
-    runtime.lastLauncher = id3;
+    runtime.lastLauncher = id4;
     const liveConfig = configFor(capture().owner);
     if (liveConfig.workflow !== "contextual" || !liveConfig.startOnClick) return;
     event.preventDefault();
@@ -3702,7 +3712,7 @@ function LocalAction() {
   if (!contextual) return null;
   return jsxs9(Popover2, { open: isOpen, onOpenChange: (v) => {
     if (v) showPanel();
-    else if (open.get() === id3) open.set(null);
+    else if (open.get() === id4) open.set(null);
   }, children: [
     jsxs9("span", { style: { display: "inline-flex", alignItems: "center", gap: 1, flexShrink: 0 }, children: [
       jsx9(PopoverTrigger2, { asChild: true, children: jsx9(Button9, { ref, type: "button", variant: "ghost", size: "sm", title: mainLabel, "aria-label": mainLabel, "data-smart-dictation-launcher": "", "aria-busy": active(state) || state.pending || void 0, onClick: activate, style: compactMicStyle, children: jsx9(Codicon2, { name: state.phase === "recording" ? "debug-stop" : "mic", size: "1rem" }) }) }),
@@ -3710,7 +3720,7 @@ function LocalAction() {
     ] }),
     jsx9(PopoverContent2, { side: "top", align: "start", collisionPadding: 12, onCloseAutoFocus: (event) => {
       const next = open.get();
-      if (next !== null && next !== id3) event.preventDefault();
+      if (next !== null && next !== id4) event.preventDefault();
     }, "aria-label": t("title"), style: { width: "min(440px, calc(100vw - 28px))", maxHeight: "min(740px, calc(100vh - 100px), var(--radix-popover-content-available-height, 740px))", overflowY: "auto", overflowX: "hidden", padding: 16 }, children: jsx9(Panel, {}) })
   ] });
 }
@@ -3729,24 +3739,34 @@ var plugin_default = {
     });
     const backend = new OwnerBackend(ctx, capture, queryClient2);
     runtime.backend = backend;
-    if (typeof COMPOSER_AREAS.top === "string" && typeof CloudSDK.useComposerSession === "function" && typeof CloudSDK.useGatewayActivationEpoch === "function" && typeof CloudSDK.gatewayActivationEpoch === "function" && host8.state.gateway && host8.state.gatewayProfile && host8.getGateway && host8.connections) {
-      runtime.cloudSlots = atom([]);
+    const slots = atom([]);
+    runtime.cloudSlots = slots;
+    ctx.onDispose(() => slots.set([]));
+    if (typeof COMPOSER_AREAS.top === "string" && typeof CloudSDK.useComposerSession === "function") {
+      runtime.cloudSupported = Boolean(typeof CloudSDK.useGatewayActivationEpoch === "function" && typeof CloudSDK.gatewayActivationEpoch === "function" && host8.state.gateway && host8.state.gatewayProfile && host8.getGateway && host8.connections);
       ctx.register({ id: "cloud-contextual", area: COMPOSER_AREAS.top, order: 35, render: () => jsx9(CloudSlot, { runtime, capture, preferences: preferencesVersion }) });
     }
+    const focus = [host8.state.focusedSessionOwner, host8.state.focusedSessionId, host8.state.focusedStoredSessionId, host8.state.connectionId, host8.state.profile];
+    if (host8.state.gatewayProfile) focus.push(host8.state.gatewayProfile);
+    const observable = focus.every((state) => typeof state?.subscribe === "function");
     const controller = new DictationController({
       capture,
       routes: () => host8.profileRoutes(),
+      draftOwner: (target) => observable && (!host8.state.gatewayProfile || host8.state.gatewayProfile.get() === target.owner.profile) && target.runtimeId === host8.state.focusedSessionId.get() && target.storedId === host8.state.focusedStoredSessionId.get() && ownsLocalDraft(slots.get(), target),
       status: (target) => backend.request(target, "/status", { timeoutMs: 12e3 }),
       readSoul: (target) => backend.request(target, "/soul", { timeoutMs: 12e3 }),
       rpc: (route, method, params, timeout) => host8.requestProfile(route, method, params, timeout),
-      getDraft: (id3) => host8.composer.getDraft(id3),
-      setDraft: (id3, text3) => host8.composer.setDraft(id3, text3),
+      // The SDK maps a runtime address to both IDs. Passing a stored ID as
+      // a runtime key could also resolve a stale, unrelated session alias.
+      getDraft: (id4) => host8.composer.getDraft(controller.target.runtimeId ?? id4),
+      setDraft: (id4, text3) => host8.composer.setDraft(controller.target.runtimeId ?? id4, text3),
       transcribe: (blob, target, g) => backend.transcribe(blob, target, () => controller.assert(g), controller.backend),
       stopRecording: () => runtime.recorder?.cancel()
     });
     runtime.controller = controller;
     runtime.recorder = new RecorderCoordinator(controller);
-    for (const state of [host8.state.focusedSessionOwner, host8.state.focusedSessionId, host8.state.focusedStoredSessionId, host8.state.connectionId, host8.state.profile]) if (state?.subscribe) ctx.onDispose(state.subscribe(() => {
+    ctx.onDispose(slots.subscribe(() => controller.observeOwner()));
+    for (const state of focus) if (state?.subscribe) ctx.onDispose(state.subscribe(() => {
       controller.observeOwner();
       runtime.readiness.observeOwner();
     }));

@@ -39,7 +39,7 @@ async function fixture(options={}) {
   const host = {state:{gateway:{get:()=> 'open'},gatewayProfile:{get:()=>f.gatewayProfile}},getGateway:()=>f.gateway,
     connections:async()=>{await gate('registry');return structuredClone(f.sources)},
     profileRoutes:async key=>{assert.equal(key,owner.connectionId);await gate('routes');return f.routes},
-    composer:{getDraft:async key=>{assert.equal(key,'stored-1');await gate('draft');return f.draft},
+    composer:{getDraft:async key=>{assert.equal(key,'runtime-1');await gate('draft');return f.draft},
       setDraft:async (key,text)=>{f.writes.push([key,text]);f.draft=text;await gate('write');return true}},
     requestProfile:async (r,method,params)=>{
       assert.equal(r,f.routes[0]); assert.equal(params.profile,'default')
@@ -69,7 +69,7 @@ async function fixture(options={}) {
 for(let mask=0;mask<16;mask++) test(`Cloud default, opt-in mask ${mask}: only selected fields reach one session-bound call`,async()=>{
   const f=await fixture({includeInstructions:!!(mask&1),instructions:'brand',includeSoul:!!(mask&2),includeTitle:!!(mask&4),includeHistory:!!(mask&8),historyTurns:1})
   await f.go()
-  assert.deepEqual(f.writes,[['stored-1','typed corrected']]);assert.equal(f.n('llm.oneshot'),1);assert.equal(f.n('/cloud-transcribe'),1);assert.ok(f.removed)
+  assert.deepEqual(f.writes,[['runtime-1','typed corrected']]);assert.equal(f.n('llm.oneshot'),1);assert.equal(f.n('/cloud-transcribe'),1);assert.ok(f.removed)
   const p=f.calls.find(([k])=>k==='llm.oneshot')[1]
   assert.equal(p.instructions.includes('brand'),!!(mask&1));assert.equal(p.task,'smart_dictation_correction')
   assert.deepEqual(JSON.parse(p.input),{transcript:'raw',reference:{...(mask&2?{profile_soul:'soul'}:{}),...(mask&4?{session_title:'title'}:{}),
@@ -182,7 +182,7 @@ test('only identity-bearing Cloud records yield a safe label, opaque grant and e
   await f.go();assert.equal(f.writes.length,1)
   for(const patch of [{kind:'ssh'},{kind:'local'},{kind:'remote',cloudMachineId:undefined},
     {cloudAccountId:undefined},{cloudMachineId:' '},{cloudAccountId:1},{url:'ssh://example.invalid'},{url:'http://example.invalid'},
-    {url:'https://u:p@example.invalid'},{url:'https://agent.invalid/?auth=secret'}]) {
+    {url:'https://u:***@example.invalid'},{url:'https://agent.invalid/?auth=secret'}]) {
     f.sources=[{...source,...patch}];await assert.rejects(f.probe(),/^Error: owner_unavailable$/)
   }
   for(const patch of [{cloudAccountId:'second'},{cloudMachineId:'second'},{url:'https://agent.invalid/other'},{url:undefined}]) {
@@ -311,7 +311,7 @@ test('concurrent apply and restore gestures each claim one draft write before an
   const f=await fixture({autoInsert:false});await f.go()
   assert.deepEqual(await Promise.all([f.c.applyCorrected(),f.c.applyRaw()]),[true,false])
   assert.deepEqual(await Promise.all([f.c.restore(),f.c.restore()]),[true,false])
-  assert.deepEqual(f.writes,[['stored-1','typed corrected'],['stored-1','typed']]);f.c.dispose()
+  assert.deepEqual(f.writes,[['runtime-1','typed corrected'],['runtime-1','typed']]);f.c.dispose()
 })
 
 test('a profile remap cannot inherit a pending metadata, job, correction or draft operation',async()=>{
@@ -335,4 +335,15 @@ test('a lost grant erases private state in the first cancellation notification',
   const f=await fixture();await f.go();const seen=[]
   f.c.subscribe(state=>seen.push([state.raw,state.corrected,state.applied]));f.grant=null;f.c.observeOwner()
   assert.deepEqual(seen,[['','',null]]);f.c.dispose()
+})
+
+test('title metadata never contributes cached prompts to correction when SOUL is off',async()=>{
+  const f=await fixture({includeTitle:true,includeSoul:false})
+  f.info={system_prompt:'private cached profile text',tools:['private tool']}
+  await f.go()
+  assert.equal(f.n('session.info'),1);assert.equal(f.n('/soul'),0)
+  const p=f.calls.find(([k])=>k==='llm.oneshot')[1]
+  assert.deepEqual(JSON.parse(p.input).reference,{session_title:'title'})
+  assert.doesNotMatch(JSON.stringify(p),/private/)
+  f.c.dispose()
 })

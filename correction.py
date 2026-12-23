@@ -22,7 +22,13 @@ def safe_task(root):
     if not isinstance(aux, dict):
         return False
     task = aux.get(TASK, {})
-    if not isinstance(task, dict):
+    if type(task) is not dict:
+        return False
+    provider = task.get('provider', 'auto')
+    if (type(provider) is not str or not provider.strip()
+            or type(task.get('model', '')) is not str
+            or type(task.get('reasoning_effort', '')) is not str
+            or type(task.get('fallback_chain', [])) is not list):
         return False
     extra = task.get('extra_body', {})
     if not isinstance(extra, dict):
