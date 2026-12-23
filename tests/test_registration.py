@@ -34,7 +34,7 @@ def test_registration_is_one_aux_task(monkeypatch, tmp_path):
 
 def test_versioned_entry_exposes_the_canonical_routes_without_import_io():
     manifest = json.loads((ROOT / 'dashboard/manifest.json').read_text())
-    assert manifest['api'] == 'api_v0_5_3.py'
+    assert manifest['api'] == 'api_v0_5_4.py'
     entry = ROOT / 'dashboard' / manifest['api']
     spec = importlib.util.spec_from_file_location('smart_dictation_versioned_entry_test', entry)
     module = importlib.util.module_from_spec(spec)
@@ -45,8 +45,8 @@ def test_versioned_entry_exposes_the_canonical_routes_without_import_io():
     paths = set(app.openapi()['paths'])
     assert {'/status', '/native-status', '/soul', '/transcribe', '/transcribe/jobs/{job_id}'} <= paths
     assert '/correction-model' not in paths
-    assert module._impl.VERSION == manifest['version'] == '0.5.3'
-    assert 'version: 0.5.3' in (ROOT / 'plugin.yaml').read_text().splitlines()
+    assert module._impl.VERSION == manifest['version'] == '0.5.4'
+    assert 'version: 0.5.4' in (ROOT / 'plugin.yaml').read_text().splitlines()
 
 
 def test_audio_dependency_matches_the_supported_voice_stack():
@@ -59,7 +59,11 @@ def test_audio_dependency_matches_the_supported_voice_stack():
     deps = [line.strip().split('"')[1] for line in manifest.splitlines()
             if line.strip().startswith('- "')]
     audio = {dep.split(';')[0]: dep.partition(';')[2] for dep in deps}
-    assert audio['av==18.1.1'] == audio['faster-whisper==1.2.1'] == audio['numpy==2.5.4']
+    from packaging.requirements import Requirement
+    numpy = 'numpy>=2.5.4,<=2.5.5'
+    assert audio['av==18.1.1'] == audio['faster-whisper==1.2.1'] == audio[numpy]
+    versions = Requirement(numpy).specifier
+    assert list(versions.filter(['2.5.3', '2.5.4', '2.5.5', '2.5.6', '2.6.0'])) == ['2.5.4', '2.5.5']
     assert 'ARM64' in audio['av==18.1.1'] and 'android' in audio['av==18.1.1']
 
 

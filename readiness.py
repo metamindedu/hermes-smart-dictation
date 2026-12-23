@@ -287,7 +287,7 @@ class ReadinessBridge:
                 if condition:
                     limitations.append(label)
             result = {'schema_version': _VERSION, 'request_id': request_id, 'ok': True, 'profile': self.owner,
-                      'instance_id': self.instance_id, 'backend_version': '0.5.3', 'capabilities': ['readiness-v1'],
+                      'instance_id': self.instance_id, 'backend_version': '0.5.4', 'capabilities': ['readiness-v1'],
                       'config': {'read_state': state, 'source': 'effective-readonly', 'freshness': 'observation-not-atomic'},
                       'local_stt': stt, 'task': {'key': _TASK, 'registration_observed': observed, 'handle_state': handle_state,
                                                 'current_registry_state': 'unverified'},

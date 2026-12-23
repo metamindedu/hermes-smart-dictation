@@ -11,6 +11,10 @@ This file records the release design and required verification, not a maintainer
 - The copy-only first-use guide works with no backend or focused conversation. It preserves target subsets/empty selection and invalidates stale scope/late replies. Selection/copying never activates profiles or sends a message. Native read-only setup checks inspect metadata, not model execution. Installing/mounting/opening/saving never captures audio.
 - Root manifest, JavaScript bundle, versioned Python API entry, declared dependencies and catalog entry must agree on the actual released artifact. The minimum host and dependency fixture is Hermes v1.0.4 (`3158e0779add50282a6fa69e16e4eb2a26a9a623`). The prior v0.23.0 SDK is a UI regression fixture only, not a supported runtime for this version.
 
+## 0.5.4 dependency compatibility
+
+Test both NumPy 2.5.4 (Hermes 1.0.4–1.0.7 audio I/O) and 2.5.5 (Hermes 1.0.8). Keep the same platform markers, PyAV and faster-whisper pins. Check the exact release against the previous catalog pin, not the development branch.
+
 ## 0.5.3 dependency compatibility
 
 Pin PyAV 18.1.1 rather than the withdrawn 18.1.0, retaining the existing wheel/platform exclusions. Test signed-sample decoder boundaries and verify dependency resolution under the target Hermes constraints. These checks do not exercise physical capture, a speech model or a correction provider.

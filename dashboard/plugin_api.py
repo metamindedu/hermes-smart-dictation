@@ -27,7 +27,7 @@ _local = _shared.load('local_stt')
 _correction = _shared.load('correction')
 
 router = APIRouter()
-VERSION = "0.5.3"
+VERSION = "0.5.4"
 MAX_AUDIO_BYTES = 12 * 1024 * 1024
 MAX_BODY_BYTES = MAX_AUDIO_BYTES + 64 * 1024
 MIMES = {"audio/webm": ".webm", "video/webm": ".webm", "audio/ogg": ".ogg", "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/mp4": ".mp4", "video/mp4": ".mp4"}

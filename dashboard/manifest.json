@@ -1,8 +1,8 @@
 {
   "name": "smart-dictation",
   "label": "Smart Dictation",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "tab": {"path": "/smart-dictation", "hidden": true},
   "entry": "dist/index.js",
-  "api": "api_v0_5_3.py"
+  "api": "api_v0_5_4.py"
 }

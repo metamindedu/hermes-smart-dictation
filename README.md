@@ -1,6 +1,6 @@
 # Smart Dictation
 
-A community Hermes plugin for **local speech recognition and bounded proofreading**. Version 0.5.3 updates the audio decoder to PyAV 18.1.1. A shared Contextual UI preference with per-profile exceptions does not install or activate a backend. Hermes' existing microphone remains available through Native mode; Contextual provides selected conversation references, review, original-text recovery and protected insertion. Native advanced request/recovery policy is not certified tool-free.
+A community Hermes plugin for **local speech recognition and bounded proofreading**. Version 0.5.4 accepts the NumPy versions used by Hermes 1.0.4–1.0.8. A shared Contextual UI preference with per-profile exceptions does not install or activate a backend. Hermes' existing microphone remains available through Native mode; Contextual provides selected conversation references, review, original-text recovery and protected insertion. Native advanced request/recovery policy is not certified tool-free.
 
 The plugin does not submit chat messages. Ordinary native dictation inserts text; separately selected Hermes voice-conversation modes keep their own submission behavior. Native follows stock Hermes insertion/undo, not Contextual's stricter session/unchanged-draft guarantees.
 
@@ -10,7 +10,7 @@ The plugin does not submit chat messages. Ordinary native dictation inserts text
 
 ## Requirements and installation
 
-- Hermes **1.0.4 or newer** with the Desktop app. This release raises the floor because earlier host voice dependencies can require withdrawn PyAV 18.1.0. Do not override a host lock. Native dependency validation pins `3158e0779add50282a6fa69e16e4eb2a26a9a623`; older SDK controls remain regression fixtures only. Missing setup endpoints show unverified and do not reroute or disable existing correction.
+- Hermes **1.0.4 or newer** with the Desktop app. Version 0.5.3 raised the floor because earlier host voice dependencies can require withdrawn PyAV 18.1.0. Do not override a host lock. Native dependency validation pins `3158e0779add50282a6fa69e16e4eb2a26a9a623`; older SDK controls remain regression fixtures only. Missing setup endpoints show unverified and do not reroute or disable existing correction.
 - Select `stt.provider: smart_dictation` for Native after reviewing the provider change. Contextual accepts `local` or `smart_dictation` and performs raw ASR directly, without double correction. An already-cached faster-whisper model is required. Normal dependency admission installs libraries, **not model weights**. Missing/partial model or tokenizer files are errors, never an automatic download, runtime installer or cloud-STT fallback.
 - A configured correction provider/account in Hermes. Choose a lightweight model for this auxiliary task; no vendor/model/language-specific default is shipped.
 - Local faster-whisper support follows its native wheels: Windows x64, supported Linux architectures and Apple Silicon macOS. Windows ARM64, Intel macOS and Android are excluded by the dependency marker; no support is claimed for their local decoder.
@@ -116,6 +116,10 @@ In Contextual, **Use original text** and **Restore the previous draft** are owne
 
 ## Upgrades and development
 
+### 0.5.4: NumPy compatibility
+
+The previous exact pin to NumPy 2.5.4 conflicted with Hermes 1.0.8, which pins 2.5.5 for audio I/O. Smart Dictation now accepts both versions (`numpy>=2.5.4,<=2.5.5`). Keep the version supplied by Hermes. No audio settings or model changes are required.
+
 ### 0.5.3: PyAV compatibility
 
 The plugin now requires `av==18.1.1`, matching the Hermes 1.0.4 voice dependency. PyAV [withdrew 18.1.0](https://pypi.org/project/av/18.1.0/) because decoding some channel layouts could corrupt memory. PyAV 19 is not supported by faster-whisper 1.2.1. Use normal Hermes dependency installation; do not downgrade a shared environment. The supported platforms, faster-whisper and NumPy requirements, microphone controls, correction consent and model settings are unchanged.
@@ -147,6 +151,8 @@ npm test
 npm run build
 uv run --isolated --with pytest --with 'jsonschema>=4.23,<5' --with fastapi --with httpx --with python-multipart --with av==18.1.1 --with numpy==2.5.4 python -m pytest -q --basetemp=<owned-scratch-directory> tests
 ```
+
+Repeat the Python suite with `--with numpy==2.5.5` in place of `--with numpy==2.5.4` and a separate scratch directory.
 
 The duration fixtures use generated signed PCM and a stub ASR, not a microphone or a model.
 
