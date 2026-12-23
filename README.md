@@ -128,6 +128,10 @@ In Contextual, **Use original text** and **Restore the previous draft** are owne
 
 ## Upgrades and development
 
+### NumPy compatibility on the main branch
+
+The local decoder accepts NumPy 2.5.4 and 2.5.5 so it can use the version pinned by Hermes, including 2.5.5 in Hermes 1.0.8. The original v0.5.3 tag requires 2.5.4. Do not downgrade the host environment to match that tag.
+
 ### 0.5.3: PyAV compatibility
 
 The plugin now requires `av==18.1.1`, matching the Hermes 1.0.4 voice dependency. PyAV [withdrew 18.1.0](https://pypi.org/project/av/18.1.0/) because decoding some channel layouts could corrupt memory. PyAV 19 is not supported by faster-whisper 1.2.1. Use normal Hermes dependency installation; do not downgrade a shared environment. The supported platforms, faster-whisper and NumPy requirements, microphone controls, correction consent and model settings are unchanged.
@@ -159,6 +163,8 @@ npm test
 npm run build
 uv run --isolated --with pytest --with 'jsonschema>=4.23,<5' --with fastapi --with httpx --with python-multipart --with av==18.1.1 --with numpy==2.5.4 python -m pytest -q --basetemp=<owned-scratch-directory> tests
 ```
+
+Repeat the Python suite with `--with numpy==2.5.5` in place of `--with numpy==2.5.4` and a separate scratch directory.
 
 The duration fixtures use generated signed PCM and a stub ASR, not a microphone or a model.
 
