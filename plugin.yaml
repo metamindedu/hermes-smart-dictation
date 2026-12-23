@@ -1,7 +1,7 @@
 name: smart-dictation
-version: 0.5.3
+version: 0.6.0
 requires_hermes: ">=1.0.4"
-description: Native local dictation with optional tool-free correction and advanced contextual review
+description: Dictation with optional correction and context controls for local Desktop and Hermes Cloud
 provides_transcription_providers:
   - smart_dictation
 provides_tools: []

@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { act, createElement } from 'react'
 
 await mkdir('tests/.ui-fixture', {recursive:true})
-await build({stdin:{contents:"export * from './src/plugin.jsx'; export {default} from './src/plugin.jsx'; export {host} from '@hermes/plugin-sdk';",resolveDir:process.cwd()},outfile:'tests/.ui-fixture/plugin.mjs',bundle:true,format:'esm',platform:'node',external:['react','react/jsx-runtime'],plugins:[{name:'test-sdk',setup(b){b.onResolve({filter:/^@hermes\/plugin-sdk$/},()=>({path:path.resolve('tests/sdk-fixture.mjs')}))}}]})
+await build({stdin:{contents:"export * from './src/plugin.jsx'; export {default} from './src/plugin.jsx'; export {host,atom} from '@hermes/plugin-sdk';",resolveDir:process.cwd()},outfile:'tests/.ui-fixture/plugin.mjs',bundle:true,format:'esm',platform:'node',external:['react','react/jsx-runtime'],plugins:[{name:'test-sdk',setup(b){b.onResolve({filter:/^@hermes\/plugin-sdk$/},()=>({path:path.resolve('tests/sdk-fixture.mjs')}))}}]})
 const module = await import('./.ui-fixture/plugin.mjs')
 
 test('settings render and persist only explicit owner-scoped choices; no runtime request on mount', async()=>{
@@ -165,4 +165,43 @@ test('own common-key notification updates an inherited toolbar without capture, 
   await act(async()=>window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'hermes.plugin.smart-dictation.'+key})))
   assert.equal(document.querySelector('[data-smart-dictation-launcher]'),null);assert.equal(writes,0);assert.equal(requests,0);assert.equal(values.size,1)
  }finally{await act(async()=>root.unmount());for(const f of cleanup.reverse())f();dom.window.close()}
+})
+
+test('Cloud settings separate Desktop and agent setup; profile Save never opts into recording or writes the common mode', async()=>{
+  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost'})
+  globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.IS_REACT_ACT_ENVIRONMENT=true
+  const {host,atom}=module
+  const {state}=host, previous=state.gatewayProfile, cleanup=[], writes=[], values=new Map()
+  const key='settings:'+JSON.stringify(['remote-test','named'])
+  state.connectionId.set('remote-test');state.focusedSessionOwner.set({connectionId:'remote-test',profile:'named'});state.profile.set('named')
+  state.gatewayProfile=atom('default')
+  let effects=0
+  const forbidden=()=>{effects++; throw Error('settings must not dispatch')}
+  const original={profileRoutes:host.profileRoutes,requestProfile:host.requestProfile,connections:host.connections}
+  Object.assign(host,{profileRoutes:forbidden,requestProfile:forbidden,connections:forbidden})
+  const ctx={i18n:{register(){},t:key=>key},storage:{get:(k,d)=>values.has(k)?values.get(k):d,set:(k,v)=>{writes.push(k);values.set(k,v)}},rest:forbidden,register(){},onDispose:fn=>cleanup.push(fn)}
+  module.default.register(ctx)
+  const root=createRoot(document.getElementById('root'))
+  const save=()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Save settings for this profile')
+  try {
+    await act(async()=>root.render(createElement(module.SettingsForm)))
+    const guide=document.querySelector('[data-sd-remote-guide]')
+    assert.ok(guide);assert.match(guide.textContent,/Cloud agent/);assert.match(guide.textContent,/smart_dictation/)
+    assert.match(guide.textContent,/language code/);assert.match(guide.textContent,/Charges may apply/)
+    assert.doesNotMatch(document.body.textContent,/Prepare local profiles|Load local Context record targets|Open Hermes model settings/)
+    assert.equal(document.querySelectorAll('select').length,1)
+    assert.equal(save().disabled,true)
+    await act(async()=>state.gatewayProfile.set('named'))
+    const mode=document.querySelector('select[aria-label="Mode for named"]')
+    assert.equal(mode.value,'inherit')
+    await act(async()=>{mode.value='contextual';mode.dispatchEvent(new window.Event('change',{bubbles:true}))})
+    assert.equal(save().disabled,false);assert.deepEqual(writes,[])
+    await act(async()=>save().click())
+    assert.deepEqual(writes,[key]);assert.equal(values.get(key).workflow,'contextual')
+    for(const opt of ['includeInstructions','includeSoul','includeTitle','includeHistory'])assert.equal(values.get(key)[opt],false)
+    assert.equal(effects,0)
+  } finally {
+    await act(async()=>root.unmount());for(const f of cleanup.reverse())f()
+    Object.assign(host,original);state.gatewayProfile=previous;dom.window.close()
+  }
 })

@@ -34,10 +34,31 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
       - run: npm run build && git diff --exit-code -- desktop/plugin.js
+      - name: Check out Desktop sources for the Cloud and draft fixtures
+        if: runner.os == 'Windows'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NousResearch/hermes-agent
+          ref: a6a705983d77be85fa50121eb5f7768f4f6c321d # v1.0.8
+          path: cloud-host
+          sparse-checkout: |
+            apps/desktop
+            apps/shared
+          persist-credentials: false
+      - name: Exercise the Cloud toolbar, Desktop upload path and draft bus offline
+        if: runner.os == 'Windows'
+        env:
+          SD_DESKTOP_SOURCE: ${{ github.workspace }}/cloud-host/apps/desktop
+          SD_HEADLESS_MODULES: ${{ github.workspace }}/tests/cloud-tools
+          SMART_DICTATION_CHROMIUM: 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+        run: |
+          npm ci --prefix tests/cloud-tools --ignore-scripts --no-audit --no-fund
+          node --test tests/cloud-transport.test.mjs tests/cloud-ui.test.mjs
+          HERMES_NATIVE_SOURCE="$GITHUB_WORKSPACE/cloud-host" node --test tests/native-composer.test.mjs
       - name: Synthetic Python tests (no credentials or microphone)
         run: |
           CUTOFF=$(python -c "from datetime import datetime,timedelta,timezone; print((datetime.now(timezone.utc)-timedelta(days=3)).isoformat())")
-          uv run --isolated --python 3.12 --exclude-newer "$CUTOFF" --with 'pytest>=8,<10' --with 'jsonschema>=4.23,<5' --with 'fastapi>=0.115,<1' --with 'httpx>=0.27,<1' --with 'python-multipart>=0.0.20,<1' --with 'av==18.1.1' --with 'numpy==2.5.4' python -m pytest -q tests
+          uv run --isolated --python 3.12 --exclude-newer "$CUTOFF" --with 'pytest>=8,<10' --with 'jsonschema>=4.23,<5' --with 'fastapi>=0.115,<1' --with 'httpx>=0.27,<1' --with 'python-multipart>=0.0.20,<1' --with 'av==18.1.1' --with "numpy==${{ runner.os == 'Windows' && '2.5.5' || '2.5.4' }}" python -m pytest -q tests
 
   native:
     name: Compatible Hermes SDK and dependency validation

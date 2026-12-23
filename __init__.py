@@ -7,7 +7,7 @@ def _loader():
     from pathlib import Path
     import sys
     path = Path(__file__).resolve().with_name('shared_loader.py')
-    key = '_smart_dictation_loader_053_' + hashlib.sha256(str(path).encode()).hexdigest()
+    key = '_smart_dictation_loader_060_' + hashlib.sha256(str(path).encode()).hexdigest()
     _imp.acquire_lock()
     try:
         if key not in sys.modules:
@@ -36,6 +36,7 @@ def register(ctx):
     ctx.on_unload(provider.close)
     registrar = getattr(ctx, 'register_rpc', None)
     if registrar is not None:
-        bridge = loader.load('readiness').ReadinessBridge(ctx, home, task_handle, correction.policy)
+        bridge = loader.load('readiness').ReadinessBridge.from_registration(
+            ctx, home, task_handle, correction.policy)
         ctx.on_unload(bridge.close)
         registrar('readiness', bridge)

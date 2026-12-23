@@ -34,7 +34,7 @@ def test_registration_is_one_aux_task(monkeypatch, tmp_path):
 
 def test_versioned_entry_exposes_the_canonical_routes_without_import_io():
     manifest = json.loads((ROOT / 'dashboard/manifest.json').read_text())
-    assert manifest['api'] == 'api_v0_5_3.py'
+    assert manifest['api'] == 'api_v0_6_0.py'
     entry = ROOT / 'dashboard' / manifest['api']
     spec = importlib.util.spec_from_file_location('smart_dictation_versioned_entry_test', entry)
     module = importlib.util.module_from_spec(spec)
@@ -45,8 +45,11 @@ def test_versioned_entry_exposes_the_canonical_routes_without_import_io():
     paths = set(app.openapi()['paths'])
     assert {'/status', '/native-status', '/soul', '/transcribe', '/transcribe/jobs/{job_id}'} <= paths
     assert '/correction-model' not in paths
-    assert module._impl.VERSION == manifest['version'] == '0.5.3'
-    assert 'version: 0.5.3' in (ROOT / 'plugin.yaml').read_text().splitlines()
+    assert {'/cloud-status', '/cloud-transcribe'} <= paths
+    for package in ('package.json', 'package-lock.json'):
+        assert json.loads((ROOT / package).read_text(encoding='utf-8'))['version'] == manifest['version']
+    assert module._impl.VERSION == manifest['version'] == '0.6.0'
+    assert 'version: 0.6.0' in (ROOT / 'plugin.yaml').read_text().splitlines()
 
 
 def test_audio_dependency_matches_the_supported_voice_stack():

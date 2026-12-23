@@ -112,6 +112,10 @@ def _recovery(root, task, budget):
         value = obj.get(key, _MISSING)
         if value is _MISSING:
             continue
+        # Hermes 1.0.x may represent an absent fallback model as an empty
+        # list. Treat it the same way for status RPCs and Cloud uploads.
+        if key == 'fallback_model' and type(value) is list and not value:
+            continue
         if type(value) not in allowed:
             return 'invalid'
         # Recovery is presence/shape only; never traverse possible credential-bearing records.
@@ -201,9 +205,18 @@ def _task_data(root):
     return result
 
 
-def _handle(handle):
+def _handle(handle, *, original=False):
     try:
-        if (handle.kind != 'auxiliary_task' or handle.key != _TASK or handle.plugin_key != 'smart-dictation'):
+        if handle.kind != 'auxiliary_task' or handle.key != _TASK:
+            return False, 'unavailable'
+        # An isolated host returns a registration with kind, key and active,
+        # but no plugin_key. Only accept that shape for the exact receipt
+        # returned to our original registration context, never a replacement.
+        from inspect import getattr_static
+        if getattr_static(handle, 'plugin_key', _MISSING) is _MISSING:
+            if not original:
+                return False, 'unavailable'
+        elif handle.plugin_key != 'smart-dictation':
             return False, 'unavailable'
         active = handle.active
         if type(active) is not bool:
@@ -214,9 +227,16 @@ def _handle(handle):
 
 
 class ReadinessBridge:
+    @classmethod
+    def from_registration(cls, ctx, home, handle, policy):
+        bridge = cls(ctx, home, handle, policy)
+        bridge._receipt = (ctx, handle)
+        return bridge
+
     def __init__(self, ctx, home, handle, policy):
         from hermes_constants import profile_name_for_home
         self.ctx, self.home, self.handle, self.policy = ctx, Path(home).resolve(), handle, policy
+        self._receipt = None
         self.instance_id = secrets.token_hex(16)
         self.closed = False
         try:
@@ -266,7 +286,9 @@ class ReadinessBridge:
             except ImportError:
                 root, state = None, 'unavailable'
             stt = _stt(root)
-            observed, handle_state = _handle(self.handle)
+            original = (self._receipt is not None and self._receipt[0] is self.ctx
+                        and self._receipt[1] is self.handle)
+            observed, handle_state = _handle(self.handle, original=original)
             requested, consent, policy = (_native(self.ctx, self.policy) if state == 'observed'
                                           else ('unverified', 'unverified', 'unverified'))
             task_data = _task_data(root)
@@ -287,7 +309,7 @@ class ReadinessBridge:
                 if condition:
                     limitations.append(label)
             result = {'schema_version': _VERSION, 'request_id': request_id, 'ok': True, 'profile': self.owner,
-                      'instance_id': self.instance_id, 'backend_version': '0.5.3', 'capabilities': ['readiness-v1'],
+                      'instance_id': self.instance_id, 'backend_version': '0.6.0', 'capabilities': ['readiness-v1'],
                       'config': {'read_state': state, 'source': 'effective-readonly', 'freshness': 'observation-not-atomic'},
                       'local_stt': stt, 'task': {'key': _TASK, 'registration_observed': observed, 'handle_state': handle_state,
                                                 'current_registry_state': 'unverified'},

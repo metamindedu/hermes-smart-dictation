@@ -7,7 +7,7 @@ import { locales } from './locales.mjs'
 import { ModelSettings } from './model-settings.jsx'
 import { OwnerBackend } from './backend.mjs'
 import * as CloudSDK from '@hermes/plugin-sdk'
-import { CloudSlot, CloudAction } from './cloud-ui.jsx'
+import { CloudSlot } from './cloud-ui.jsx'
 import { nonLocal } from './cloud.mjs'
 import { SetupGuide } from './setup-guide.jsx'
 import { NativeStatus } from './native-ui.jsx'
@@ -32,7 +32,7 @@ const proseStyle = { fontSize: 12, lineHeight: 1.65, margin: 0, color: muted, ov
 
 function capture() {
   const owner = host.state.focusedSessionOwner?.get()
-  return { owner: owner ? { ...owner } : null, runtimeId: host.state.focusedSessionId?.get() || null, storedId: host.state.focusedStoredSessionId?.get() || null, activeConnectionId: host.state.connectionId.get(), activeProfile: host.state.profile.get(), busy: host.state.busy.get() }
+  return { owner: owner ? { ...owner } : null, runtimeId: host.state.focusedSessionId?.get() || null, storedId: host.state.focusedStoredSessionId?.get() || null, activeConnectionId: host.state.connectionId.get(), activeProfile: nonLocal(owner) ? host.state.gatewayProfile?.get() : host.state.profile.get(), busy: host.state.busy.get() }
 }
 
 function configFor(owner) { return preferenceState(app.ctx.storage, owner).cfg }
@@ -60,6 +60,7 @@ export function SettingsForm({ showSetup = true } = {}) {
   const t = usePluginI18n(ID)
   useValue(preferencesVersion)
   const operation = useController()
+  useValue(host.state.gatewayProfile || host.state.profile)
   const owner = useValue(host.state.focusedSessionOwner)
   useValue(host.state.connectionId); useValue(host.state.profile)
   const key = ownerKey(owner)
@@ -103,7 +104,13 @@ export function SettingsForm({ showSetup = true } = {}) {
   ]
   return jsxs('div', { className: 'smart-dictation-settings', style: sectionStyle, children: [
     jsx(PreferenceModes,{ctx:app.ctx,capture,selection,onSelectionChange:selectMode,disabled:operationBusy,selectionDisabled:!allowed,canApply:()=>!active(app.controller.state)&&!app.controller.state.pending,onCommonChanged:()=>{preferencesVersion.set(preferencesVersion.get()+1);if(selection==='inherit')setDraft(value=>({...value,workflow:preferenceState(app.ctx.storage,capture().owner).common.workflow}))}}),
-    nonLocal(owner) && jsx(Notice,{children:t('cloudNotice')}),
+    nonLocal(owner) && jsxs('section', { 'data-sd-remote-guide':'', style:{...sectionStyle, gap:8}, children:[
+      jsx('h3',{style:{margin:0,fontSize:14},children:t('cloudSetupHeading')}),
+      jsx('p',{style:proseStyle,children:t('cloudNotice')}),
+      jsxs('details',{children:[jsx('summary',{style:{cursor:'pointer'},children:t('cloudSetupSteps')}),
+        jsx('ol',{style:{...proseStyle,paddingInlineStart:18},children:['cloudDesktop','cloudAgent','cloudModel','cloudChoice'].map(k=>jsx('li',{style:{marginBlock:6},children:t(k)},k))})]}),
+      jsx(Notice,{children:t('cloudPrivacy')})
+    ]}),
     showSetup && !nonLocal(owner) && jsxs('section', { 'data-smart-dictation-core-voice': '', style: { ...sectionStyle, padding: 12, border: `1px solid ${line}`, borderRadius: 8 }, children: [
       jsx('h3', { style: { margin: 0, fontSize: 15 }, children: t(configFor(owner).workflow === 'contextual' ? 'contextVoiceHeading' : 'coreVoiceHeading') }),
       jsx('p', { style: proseStyle, children: t(configFor(owner).workflow === 'contextual' ? 'contextVoiceUsage' : 'coreVoiceUsage') }),
@@ -113,14 +120,14 @@ export function SettingsForm({ showSetup = true } = {}) {
       jsxs('details', { children: [jsx('summary', { style: { fontSize: 12, cursor: 'pointer' }, children: t('readinessLegacyDetails') }), jsx(NativeStatus, { capture, backend: app.backend })] }),
       jsx('p', { style: proseStyle, children: t('coreVoiceConsent') })
     ] }),
-    showSetup && jsx(ProfilePreparation, { capture }),
-    showSetup && jsxs('details',{children:[jsx('summary',{style:{fontSize:12,cursor:'pointer'},children:t('existingWorkflowOverrides')}),jsx(ContextualProfiles, {ctx:app.ctx,capture,canApply:()=>!active(app.controller.state)&&!app.controller.state.pending,onChanged:modeBatchChanged})]}),
-    showSetup && jsxs('details', { children: [jsx('summary', { style: { fontSize: 13, cursor: 'pointer' }, children: t('setupMore') }), jsx(SetupGuide, { ctx: app.ctx, settingsPage: true, native: true })] }),
+    showSetup && !nonLocal(owner) && jsx(ProfilePreparation, { capture }),
+    showSetup && !nonLocal(owner) && jsxs('details',{children:[jsx('summary',{style:{fontSize:12,cursor:'pointer'},children:t('existingWorkflowOverrides')}),jsx(ContextualProfiles, {ctx:app.ctx,capture,canApply:()=>!active(app.controller.state)&&!app.controller.state.pending,onChanged:modeBatchChanged})]}),
+    showSetup && !nonLocal(owner) && jsxs('details', { children: [jsx('summary', { style: { fontSize: 13, cursor: 'pointer' }, children: t('setupMore') }), jsx(SetupGuide, { ctx: app.ctx, settingsPage: true, native: true })] }),
     jsx('p', { style: proseStyle, children: t('scope', owner?.profile || t('unknownOwner')) }),
-    !allowed && jsx(Notice, { children: t('localOnly') }),
+    !allowed && jsx(Notice, { children: t(nonLocal(owner) ? 'cloudSwitch' : 'localOnly') }),
     draft.workflow==='native'&&jsx('p',{style:proseStyle,children:t('nativeLimits')}),
-    jsx(ModelSettings, { capture }),
-    showSetup && jsx(Button, { type: 'button', size: 'sm', variant: 'outline', onClick: () => openSettings(app, true), children: t('openAdvanced') }),
+    !nonLocal(owner) && jsx(ModelSettings, { capture }),
+    showSetup && !nonLocal(owner) && jsx(Button, { type: 'button', size: 'sm', variant: 'outline', onClick: () => openSettings(app, true), children: t('openAdvanced') }),
     jsxs('details', { open: draft.workflow === 'contextual', children: [
     jsx('summary', { style: { fontSize: 13, cursor: 'pointer' }, children: t('contextPreferences') }),
     jsx('p', { style: { ...proseStyle, marginBlock: 8 }, children: t('contextPreferencesHelp') }),
@@ -265,9 +272,8 @@ export default {
     runtime.backend = backend
     if (typeof COMPOSER_AREAS.top === 'string' && typeof CloudSDK.useComposerSession === 'function' &&
         typeof CloudSDK.useGatewayActivationEpoch === 'function' && typeof CloudSDK.gatewayActivationEpoch === 'function' &&
-        host.state.gateway && host.getGateway && host.connections) {
+        host.state.gateway && host.state.gatewayProfile && host.getGateway && host.connections) {
       runtime.cloudSlots = atom([])
-      ctx.register({id:'cloud-action',area:COMPOSER_AREAS.actions,order:35,render:()=>jsx(CloudAction,{runtime})})
       ctx.register({id:'cloud-contextual',area:COMPOSER_AREAS.top,order:35,render:()=>jsx(CloudSlot,{runtime,capture,preferences:preferencesVersion})})
     }
     const controller = new DictationController({

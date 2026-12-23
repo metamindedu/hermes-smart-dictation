@@ -1,0 +1,9 @@
+{
+  "name": "smart-dictation-offline-fixtures",
+  "private": true,
+  "description": "Test runner only: the Cloud UI uses a disposable offline page with synthetic media.",
+  "devDependencies": {
+    "@radix-ui/react-popover": "1.2.0",
+    "puppeteer-core": "24.37.5"
+  }
+}

@@ -11,6 +11,10 @@ This file records the release design and required verification, not a maintainer
 - The copy-only first-use guide works with no backend or focused conversation. It preserves target subsets/empty selection and invalidates stale scope/late replies. Selection/copying never activates profiles or sends a message. Native read-only setup checks inspect metadata, not model execution. Installing/mounting/opening/saving never captures audio.
 - Root manifest, JavaScript bundle, versioned Python API entry, declared dependencies and catalog entry must agree on the actual released artifact. The minimum host and dependency fixture is Hermes v1.0.4 (`3158e0779add50282a6fa69e16e4eb2a26a9a623`). The prior v0.23.0 SDK is a UI regression fixture only, not a supported runtime for this version.
 
+## 0.6.0 Cloud workflow
+
+Verify the session-scoped `composer.top` contribution against the public SDK. The built-in mic must remain unchanged. A fresh profile, an inherited preference or a missing Cloud identity cannot authorize recording. Check the distinct Desktop and Cloud-profile installs, recording permission, contextual reference choices, and correction consent. Verify failure, ownership changes and draft recovery with synthetic data. Keep offline fixture evidence separate from any operator-authorized live trial. Re-run both NumPy versions retained from 0.5.4.
+
 ## 0.5.3 dependency compatibility
 
 Pin PyAV 18.1.1 rather than the withdrawn 18.1.0, retaining the existing wheel/platform exclusions. Test signed-sample decoder boundaries and verify dependency resolution under the target Hermes constraints. These checks do not exercise physical capture, a speech model or a correction provider.

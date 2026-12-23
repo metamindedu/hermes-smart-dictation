@@ -1,6 +1,6 @@
 {
   "name": "hermes-smart-dictation",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "private": true,
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/metamindedu/hermes-smart-dictation.git" },

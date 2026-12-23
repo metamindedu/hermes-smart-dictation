@@ -36,16 +36,19 @@ export class OwnerBackend {
       return result
     })
   }
-  async transcribe(blob, target, guard, status, cloud = false) {
+  async transcribe(blob, target, guard, status, cloud = null) {
     guard(); this.assert(target)
     if (!blob || !Number.isFinite(blob.size) || blob.size <= 0) throw new Error('no_speech')
     if (blob.size > Math.min(status?.max_audio_bytes || 12582912, 12582912)) throw new Error('recording_too_large')
     const asyncMode = status?.capabilities?.includes('async-transcription-v1') === true
-    if (cloud && (!asyncMode || !Array.isArray(status?.capabilities) || !status.capabilities.includes('cloud-contextual-v1'))) throw new Error('backend_unavailable')
+    if (cloud && (typeof cloud !== 'function' || !asyncMode || !Array.isArray(status?.capabilities) || !status.capabilities.includes('cloud-contextual-v1'))) throw new Error('backend_unavailable')
     if (!asyncMode && target.owner.profile !== 'default') throw new Error('backend_unavailable')
     const bytes = await blob.arrayBuffer()
     guard(); this.assert(target)
     const upload = { filename: blob.type.includes('mp4') ? 'dictation.mp4' : blob.type.includes('ogg') ? 'dictation.ogg' : 'dictation.webm', contentType: blob.type.split(';')[0] || 'audio/webm', bytes }
+    // Cloud's registry is asynchronous. Check it after conversion, then let
+    // request() enforce the synchronous owner/lease fence at actual dispatch.
+    if (cloud) await cloud('upload')
     const started = await this.request(target, cloud ? '/cloud-transcribe' : '/transcribe', { method: 'POST', timeoutMs: asyncMode ? 20000 : 180000, upload }, guard)
     // Only the known, default-only pre-0.3 router can complete synchronously.
     // This is protocol compatibility, never execution on default for another owner.
@@ -60,6 +63,7 @@ export class OwnerBackend {
         queryKey: key, staleTime: 0, gcTime: 0,
         queryFn: async ({ signal }) => {
           guard(); this.assert(target)
+          if (cloud) await cloud('poll')
           if (signal?.aborted) throw new Error('owner_unavailable')
           if (this.now() >= deadline) throw new Error('transcription_timeout')
           const result = await this.request(target, path, { timeoutMs: 12000 }, guard)
@@ -79,7 +83,11 @@ export class OwnerBackend {
       // Do not leave dictated text in the app-wide query cache. Native decode
       // cannot always be interrupted; the backend also enforces its own TTL.
       try { this.queryClient.removeQueries({ queryKey: key, exact: true }) } catch {}
-      try { guard(); this.assert(target); void this.request(target, path, { method: 'DELETE', timeoutMs: 12000 }, guard).catch(() => {}) } catch {}
+      try {
+        guard(); this.assert(target)
+        if (cloud) await cloud('delete')
+        void this.request(target, path, { method: 'DELETE', timeoutMs: 12000 }, guard).catch(() => {})
+      } catch {}
     }
   }
 }

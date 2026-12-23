@@ -28,7 +28,7 @@ _local = _shared.load('local_stt')
 _correction = _shared.load('correction')
 
 router = APIRouter()
-VERSION = "0.5.3"
+VERSION = "0.6.0"
 MAX_AUDIO_BYTES = 12 * 1024 * 1024
 MAX_BODY_BYTES = MAX_AUDIO_BYTES + 64 * 1024
 MIMES = {"audio/webm": ".webm", "video/webm": ".webm", "audio/ogg": ".ogg", "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/mp4": ".mp4", "video/mp4": ".mp4"}
@@ -171,15 +171,7 @@ def _cloud_settings():
         return None
     # Reuse the bounded declaration scan. No correction, provider resolution,
     # or credential access is part of the raw transcription service.
-    # Hermes 1.0.x also uses [] for a disabled fallback_model chain.
-    # Normalize only this empty form, without touching the live mapping or
-    # inspecting any credential-bearing recovery entries.
-    fallback = root.get('fallback_model')
-    scan = root
-    if type(fallback) is list and not fallback:
-        scan = root.copy()
-        del scan['fallback_model']
-    task = _shared.load('readiness')._task_data(scan)
+    task = _shared.load('readiness')._task_data(root)
     if ('invalid' in task.values() or 'unverified' in task.values()
             or any(task[k] not in ('empty', 'reasoning_only') for k in ('task_body', 'destination_bodies'))):
         return None

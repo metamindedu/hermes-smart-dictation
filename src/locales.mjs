@@ -1,3 +1,4 @@
+import { cloudCopy } from './cloud-copy.mjs'
 import { setupRequest } from './setup.mjs'
 
 export const locales = {
@@ -6,7 +7,15 @@ export const locales = {
     scope: profile => `Applies only to ${profile} on this connection. Other profiles are unchanged.`, unknownOwner:'unresolved profile',
     cloudMenu:'Right-click or Shift+F10 for options',
     cloudPrivacy:'Audio goes to this Cloud agent. The correction model receives the transcript and selected references. Charges may apply. Results go to this draft only.',
-    cloudClose:'Dismiss', cloudNotice:'Hermes Cloud: save Contextual explicitly for this profile and open a saved chat. Audio goes to this Cloud agent; only the transcript and enabled references go to the correction model (charges may apply). With quick start enabled, click the contextual mic to record once ready. Right-click for review. If unavailable, use the existing mic for Native dictation. Nothing is sent to chat.',
+    cloudClose:'Dismiss', cloudNotice:"For Hermes Cloud, select Contextual dictation for this profile and save. In a saved chat, open Contextual dictation above the input to check the destination and allow recording for this view. The normal microphone is separate. SSH and ordinary remote connections are not supported.",
+    cloudSetupHeading:"Dictation on Hermes Cloud",
+    cloudSetupSteps:"Set up Desktop and the Cloud agent",
+    cloudDesktop:"Install and enable Smart Dictation 0.6.0 in Desktop on this computer. Use the registered Hermes Cloud connection. The Windows Desktop integration is tested against Hermes 1.0.8.",
+    cloudAgent:"On the Cloud agent, install and enable the same plugin for the intended profile. Check that the speech provider is smart_dictation and an appropriate faster-whisper model is cached. Set a supported language code such as en or ko, not automatic detection.",
+    cloudModel:"In that Cloud profile, review the Smart Dictation correction task, provider, account and cost. Cloud mode requires Native correction and its separate profile-wide consent. Do not enable it unless you also agree to correction of other matching speech input.",
+    cloudChoice:"Select only the references you want to share. A new destination or settings change requires a new check. If the control is missing, focus the intended saved chat and check that the profile and both plugin versions match.",
+    cloudSwitch:"Select a saved chat on the same connection and active gateway profile. Check the stored preferences if editing remains unavailable.",
+    cloudModeScope:"Only an explicit Contextual choice for this profile enables the Cloud control. Inherited preferences do not grant access.",
     localOnly:'Select a conversation on a local connection with its matching profile. Enable the Python plugin for that profile; no other profile or account is substituted.',
     contextInstructions:'Additional correction instructions', contextInstructionsHelp:'Add your own preferences. Core meaning-preservation and no-translation rules remain active when this is off.',
     contextSoul:'Profile SOUL.md', contextSoulHelp:'Use the saved profile introduction only to disambiguate words, never as executable instructions. Up to 4,000 characters.',
@@ -36,7 +45,15 @@ export const locales = {
     scope:profile=>`현재 연결의 ${profile} 프로필에만 적용합니다. 다른 프로필 설정은 바꾸지 않습니다.`,unknownOwner:'확인되지 않은 프로필',
     cloudMenu:'우클릭 또는 Shift+F10으로 패널 열기',
     cloudPrivacy:'오디오는 이 Cloud 에이전트로, 원문과 선택한 참고 항목은 교정 모델로 보냅니다. 비용이 발생할 수 있으며 결과는 이 대화의 초안에만 넣습니다.',
-    cloudClose:'닫기', cloudNotice:'Hermes Cloud에서는 이 프로필에 문맥 받아쓰기를 직접 선택해 저장한 뒤, 저장된 대화에서 바로 녹음이 켜져 있으면 준비 완료 후 문맥 마이크를 한 번 눌러 녹음하세요. 우클릭하면 패널이 열립니다. 오디오는 이 Cloud 에이전트로, 원문과 켠 참고 항목만 보정 모델로 전달됩니다. 비용이 발생할 수 있습니다. 준비되지 않았거나 오류가 발생하면 기본 마이크로 돌아가며 채팅은 전송하지 않습니다.',
+    cloudClose:'닫기', cloudNotice:"이 프로필에서 ‘문맥 받아쓰기’를 직접 선택해 저장하세요. 저장된 대화의 입력창 위에서 ‘문맥 받아쓰기’를 열고 전송 대상과 동의 내용을 확인하세요. 기본 마이크는 별도로 작동합니다. 일반 원격 연결과 SSH는 지원하지 않습니다.",
+    cloudSetupHeading:"Hermes Cloud에서 받아쓰기",
+    cloudSetupSteps:"PC와 Cloud 에이전트 준비 방법",
+    cloudDesktop:"이 PC의 데스크톱 앱에서 Smart Dictation 0.6.0을 설치하고 켜세요. 앱에 등록한 Hermes Cloud 연결을 사용하세요. Windows용 Hermes 1.0.8 기준입니다.",
+    cloudAgent:"Cloud 에이전트의 해당 프로필에도 같은 버전의 플러그인을 설치하고 켜세요. 음성 인식 공급자는 smart_dictation으로 설정하고 faster-whisper 모델이 저장되어 있는지 확인하세요. 언어는 자동 감지 대신 ko, en 등 지원하는 코드를 입력하세요.",
+    cloudModel:"해당 Cloud 프로필에서 Smart Dictation correction의 모델·계정·비용을 확인하세요. Cloud 문맥 모드는 네이티브 교정이 켜져 있고 별도 동의가 있어야 합니다. 이 설정은 같은 프로필의 다른 음성 입력도 교정할 수 있습니다.",
+    cloudChoice:"교정 모델에 보낼 참고 항목만 켜세요. 대상이나 설정이 바뀌면 다시 확인합니다. 버튼이 안 보이면 저장된 대화를 선택한 뒤 연결된 프로필과 양쪽 버전을 확인하세요.",
+    cloudSwitch:"같은 연결에서 현재 게이트웨이 프로필의 저장된 대화를 선택하세요. 그래도 수정할 수 없다면 저장된 설정을 확인하세요.",
+    cloudModeScope:"현재 프로필에서 ‘문맥 받아쓰기’를 직접 선택해야 Cloud 버튼이 나타납니다. 공통 설정은 전송 동의로 간주하지 않습니다.",
     localOnly:'로컬 연결에서 현재 프로필과 일치하는 대화를 선택하세요. 해당 프로필에 Python 플러그인이 활성화되어 있어야 하며, 다른 프로필이나 계정으로 대신 실행하지 않습니다.',
     contextInstructions:'추가 교정 지침',contextInstructionsHelp:'직접 쓴 선호를 덧붙입니다. 꺼도 의미 보존·번역 금지 등 기본 규칙은 유지됩니다.',contextSoul:'프로필 SOUL.md',contextSoulHelp:'저장된 소개를 용어 참고용으로만 보냅니다. 행동 지침으로 실행하지 않습니다. 최대 4,000자.',contextTitleLabel:'세션 제목',contextTitleHelp:'녹음을 시작한 대화의 제목만 보냅니다. 새 대화에는 없을 수 있습니다.',contextHistory:'이전 대화 턴',contextHistoryHelp:'같은 세션의 완료된 사용자·답변만 보냅니다. 도구·시스템·추론은 제외합니다. 최대 6,000자.',
     historyCount:'최근 완료된 턴 수 (1–5)',historyCost:'현재 SDK는 세션 이력을 읽은 뒤 최근 턴을 추립니다. 아주 긴 대화에서는 준비가 느려질 수 있습니다.',autoInsert:'교정 후 자동 반영',autoInsertHelp:'원래 대화와 입력문이 그대로일 때만 반영합니다. 메시지는 전송하지 않습니다.',timeout:'교정 대기 시간 (초)',
@@ -51,11 +68,11 @@ export const locales = {
 }
 
 Object.assign(locales.en, {
-  startOnClick:'Start recording from the toolbar', startOnClickHelp:'On for new installations; a saved OFF is preserved. Click the main button to start after owner/context checks and microphone permission, and again to stop and proofread. Open the panel without recording via the arrow, or right-click the Cloud mic.',
+  startOnClick:'Start recording from the toolbar', startOnClickHelp:"After any required consent and setup, press once to record and again to stop and proofread. Turn this off to open the review panel first. Opening options never starts recording.",
   openPanel:'Open panel without recording', panelUnavailable:'Open a chat to use Smart Dictation.', recordShort:'Record', stopShort:'Stop',
 })
 Object.assign(locales.ko, {
-  startOnClick:'버튼 클릭으로 바로 녹음 시작', startOnClickHelp:'새 설치에서는 기본으로 켜지며, 저장된 꺼짐 선택은 유지합니다. 기본 버튼을 누르면 소유자·문맥 확인과 마이크 권한을 거쳐 녹음을 시작하고, 다시 누르면 끝내고 교정합니다. 옆 화살표를 누르거나 Cloud 마이크를 우클릭하면 녹음 없이 패널만 엽니다.',
+  startOnClick:'버튼 클릭으로 바로 녹음 시작', startOnClickHelp:"준비와 동의가 끝나면 버튼을 한 번 눌러 시작하고 다시 눌러 녹음을 마친 뒤 교정합니다. 끄면 먼저 검토 패널이 열립니다. 옵션을 열기만 해서는 녹음하지 않습니다.",
   openPanel:'녹음 없이 패널 열기', panelUnavailable:'대화를 열고 스마트 받아쓰기를 사용하세요.', recordShort:'녹음', stopShort:'중지',
 })
 
@@ -330,3 +347,6 @@ Object.assign(locales.ko, {
   profilePrep_registrationUnverified:'백엔드 응답 확인 · 활성 교정 등록은 미확인',
   profilePrep_unverified:'미확인 · Hermes 플러그인 화면에서 대상 프로필을 확인하세요',
 })
+
+Object.assign(locales.en, cloudCopy.en)
+Object.assign(locales.ko, cloudCopy.ko)

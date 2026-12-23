@@ -123,6 +123,27 @@ class ReadinessTests(unittest.TestCase):
             task = self.call()['task']
             self.assertEqual((task['handle_state'], task['registration_observed']), (expected, observed))
 
+    def test_isolated_receipt_must_be_returned_to_original_context(self):
+        def receipt():
+            return types.SimpleNamespace(kind='auxiliary_task', key='smart_dictation_correction', active=True)
+        handle = receipt()
+        self.assertEqual(self.readiness._handle(handle), (False, 'unavailable'))
+        bridge = self.readiness.ReadinessBridge.from_registration(self.ctx, self.home, handle, self.policy)
+        def state():
+            return bridge(self.req)['task']['handle_state']
+        self.assertEqual(state(), 'active')
+        handle.active = False
+        self.assertEqual(state(), 'inactive')
+        handle.active = True
+        bridge.handle = receipt()
+        self.assertEqual(state(), 'unavailable')
+        bridge.handle = handle
+        handle.plugin_key = 'other'
+        self.assertEqual(state(), 'unavailable')
+        del handle.plugin_key
+        handle.key = 'other'
+        self.assertEqual(state(), 'unavailable')
+
     def test_native_policy(self):
         cases = [({}, ('on','missing','valid')), ({'correction_enabled':False}, ('off','missing','valid')),
                  ({'correction_enabled':True}, ('on','missing','invalid')),
@@ -194,6 +215,11 @@ class ReadinessTests(unittest.TestCase):
         root['fallback_providers'] = 'bad'
         self.assertEqual(self.call()['correction']['recovery_declarations'], 'invalid')
         root['fallback_providers'] = []
+        root['fallback_model'] = []
+        self.assertEqual(self.call()['correction']['recovery_declarations'], 'not_declared')
+        self.assertEqual(root['fallback_model'], [])
+        root['fallback_model'] = [None]
+        self.assertEqual(self.call()['correction']['recovery_declarations'], 'invalid')
         root['fallback_model'] = 'some-declaration'
         self.assertEqual(self.call()['correction']['recovery_declarations'], 'declared')
         task = root['auxiliary']['smart_dictation_correction'] = {'extra_body': {1: 'x'}}

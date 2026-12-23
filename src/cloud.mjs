@@ -1,4 +1,5 @@
-import { DictationController, sameTarget, validLocalTarget } from './core.mjs'
+import { DictationController, sameTarget, validLocalTarget, VERSION } from './core.mjs'
+import { READINESS_METHOD, parseReadiness, readinessRequest } from './readiness.mjs'
 import { preferenceState } from './preferences.mjs'
 import { OwnerBackend } from './backend.mjs'
 import { RecorderCoordinator } from './media.mjs'
@@ -16,28 +17,133 @@ export function saved(target) {
     ![target.storedId,target.runtimeId].includes('new')
 }
 
-// A remote route could also mean SSH or an arbitrary URL. The registry is
-// credential-free; do not derive auth, target or type from a label/URL.
-export async function cloudRoute(host, target, guard) {
-  if (!saved(target)) deny()
-  const { connectionId, profile } = target.owner
-  guard()
-  const [sources, routes] = await Promise.all([host.connections(), host.profileRoutes(connectionId)])
-  guard()
-  const source = sources.filter(s => s?.id === connectionId)
+const nonce = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
+// Only the opaque nonce leaves this module. Never put registry identities,
+// grant keys or credentials in UI state, persistent storage or query keys.
+const identities = new WeakMap()
+function registryIdentity(host, rows, {connectionId,profile}) {
+  if (!Array.isArray(rows)) deny()
+  const matches = rows.filter(row => row?.id === connectionId)
+  if (matches.length !== 1) deny()
+  const {kind,cloudAccountId,cloudMachineId,url,label} = matches[0]
+  if (!['cloud','remote'].includes(kind) || !id(cloudAccountId) || !id(cloudMachineId)) deny()
+  // The SDK exposes the base URL, not an authenticated request URL. Reject
+  // credential-bearing or malformed values rather than retaining them.
+  if (url !== undefined) {
+    let endpoint
+    try { endpoint = new URL(url) } catch { deny() }
+    if (!id(url) || endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || /[?#]/.test(url)) deny()
+  }
+  if (!identities.has(host)) identities.set(host,new Map())
+  const bindings = identities.get(host), key = JSON.stringify([connectionId,profile])
+  const identity = JSON.stringify([cloudAccountId,cloudMachineId,url])
+  if (bindings.get(key)?.identity !== identity) bindings.set(key,{identity,binding:nonce()})
+  const safe = id(label) && /^[\p{L}\p{M}\p{N} _().-]{1,80}$/u.test(label) && ![connectionId,cloudAccountId,cloudMachineId].includes(label)
+  return {binding:bindings.get(key).binding,label:safe ? label : 'Hermes Cloud'}
+}
+function checkGateway(host,target,guard) {
+  if (guard() === false || !saved(target) || host.state?.gatewayProfile?.get?.() !== target.owner.profile) deny()
+}
+async function registry(host,target,guard,binding) {
+  checkGateway(host,target,guard)
+  let rows
+  try { rows = await host.connections() } catch { deny() }
+  checkGateway(host,target,guard)
+  const current = registryIdentity(host,rows,target.owner)
+  if (binding !== undefined && current.binding !== binding) deny()
+  return current
+}
+function checkRoute(route,{connectionId,profile}) {
+  if (route?.connectionId !== connectionId || route.profile !== profile || route.mode !== 'remote' || route.targetProfile !== profile) deny()
+}
+async function discover(host,target,guard,expected) {
+  const {binding} = await registry(host,target,guard,expected)
+  checkGateway(host,target,guard)
+  const {connectionId,profile} = target.owner
+  let routes
+  try { routes = await host.profileRoutes(connectionId) } catch { deny() }
+  checkGateway(host,target,guard)
+  if (!Array.isArray(routes)) deny()
   const found = routes.filter(r => r?.connectionId === connectionId && r.profile === profile)
-  if (source.length !== 1 || source[0].kind !== 'cloud' || found.length !== 1 ||
-      found[0].mode !== 'remote' || found[0].targetProfile !== profile) deny()
-  return Object.freeze({connectionId, profile, targetProfile:profile, mode:'remote'})
+  if (found.length !== 1) deny()
+  // Route discovery can await a remote roster. Check the registry on both
+  // sides and keep the actual SDK descriptor (including optional fields).
+  const current = await registry(host,target,guard,binding)
+  checkGateway(host,target,guard); checkRoute(found[0],target.owner)
+  return {...current,route:found[0]}
+}
+export async function probeCloud(host,target,guard) {
+  return discover(host,target,guard)
+}
+export async function cloudRoute(host,target,guard) {
+  return (await probeCloud(host,target,guard)).route
 }
 export function cloudStatus(value, profile) {
   const caps = value?.capabilities, stt = value?.stt
-  if (value?.ok !== true || value.profile !== profile || !Array.isArray(caps) ||
+  if (value?.ok !== true || value.error || value.profile !== profile || value.version !== VERSION ||
+      value.configured_stt_provider !== 'smart_dictation' || !Array.isArray(caps) ||
       !caps.includes('cloud-contextual-v1') || !caps.includes('async-transcription-v1') ||
       stt?.provider !== 'local' || stt.available !== true || stt.cache_verified !== true ||
       !id(stt.model) || !Number.isSafeInteger(value.max_audio_bytes) || value.max_audio_bytes <= 0 ||
-      value.transcription_busy !== false) throw new Error(value?.transcription_busy === true ? 'busy' : 'backend_unavailable')
+      typeof value.transcription_busy !== 'boolean') throw new Error('backend_unavailable')
+  if (value.transcription_busy) throw new Error('busy')
   return value
+}
+
+// Sessionless observation of the actual plugin registration and opt-in.
+// An active handle is not proof of final provider selection or inference.
+async function registration(host,target,route,guard) {
+  const {profile} = target.owner
+  checkGateway(host,target,guard); checkRoute(route,target.owner)
+  let observation
+  try {
+    const request = readinessRequest(profile,nonce())
+    const reply = await host.requestProfile(route,READINESS_METHOD,request,5000)
+    observation = parseReadiness(reply,request)
+  } catch {
+    checkGateway(host,target,guard)
+    throw new Error('registration_unavailable')
+  }
+  checkGateway(host,target,guard)
+  const {backend_version,config,local_stt,task,correction} = observation
+  const declarations = [correction.configured_task_provider,correction.configured_task_model,
+    correction.configured_task_effort,correction.recovery_declarations]
+  if (backend_version !== VERSION || config.read_state !== 'observed' ||
+      local_stt.configuration !== 'configured' || local_stt.selected_provider !== 'smart_dictation' || local_stt.library_presence !== 'present' ||
+      declarations.some(value => value === 'invalid' || value === 'unverified') ||
+      !task.registration_observed || task.handle_state !== 'active' ||
+      correction.native_requested !== 'on' || correction.native_policy !== 'valid' || correction.native_consent !== 'valid' ||
+      !['empty','reasoning_only'].includes(correction.task_body) || !['empty','reasoning_only'].includes(correction.destination_bodies)) {
+    throw new Error('registration_unavailable')
+  }
+}
+async function admission({host,ctx,capture,queryClient},target,binding,guard) {
+  const valid = () => {
+    if (guard() === false) deny()
+    const live = capture()
+    if (!id(binding) || !saved(live) || !sameTarget(target,live) || host.state?.gatewayProfile?.get?.() !== target.owner.profile) deny()
+  }
+  await discover(host,target,valid,binding)
+  valid()
+  let result
+  try {
+    result = await new OwnerBackend(ctx,capture,queryClient).request(target,'/cloud-status',{timeoutMs:12000},valid)
+  } catch (error) {
+    valid()
+    if (error?.message === 'owner_unavailable') deny()
+    throw new Error('backend_unavailable')
+  }
+  valid()
+  const status = cloudStatus(result,target.owner.profile)
+  check(result,target)
+  const {route} = await discover(host,target,valid,binding)
+  await registration(host,target,route,valid)
+  const current = await discover(host,target,valid,binding)
+  valid()
+  return {status,route:current.route}
+}
+export async function checkCloudReady({host,ctx,capture,queryClient},target,binding,guard) {
+  return (await admission({host,ctx,capture,queryClient},target,binding,guard)).status
 }
 
 // RPCs are correlated by the gateway. Some methods don't echo IDs. Reject
@@ -137,46 +243,69 @@ export class CloudController extends DictationController {
   constructor(env) {
     const {host,ctx,capture,queryClient} = env
     const backend = new OwnerBackend(ctx,capture,queryClient)
-    const status = async (target,guard) => {
-      const result = await backend.request(target,'/cloud-status',{timeoutMs:12000},guard)
-      guard(); check(result,target)
-      return cloudStatus(result,target.owner.profile)
-    }
     super({capture,
-      resolveRoute:(target,g) => cloudRoute(host,target,() => this.assert(g)),
-      getDraft:key => host.composer.getDraft(key),
+      resolveRoute:(target,g) => this.verify(g,true),
+      verifyOwner:g => this.verify(g,true),
+      verifyFailure:g => {
+        this.assert(g)
+        this.deadline = 0 // close the dispatch window before awaiting the owner check
+        return this.verify(g)
+      },
+      getDraft:async key => {
+        const g = this.generation
+        await this.verify(g); this.assert(g)
+        const before = await host.composer.getDraft(key)
+        await this.verify(g,this.state.phase !== 'preparing'); this.assert(g)
+        // Registry IPC can outlive an edit. Never write against a draft read
+        // before that suspension, even when the bound machine is unchanged.
+        const now = await host.composer.getDraft(key)
+        this.assert(g)
+        return now === before ? now : null
+      },
       setDraft:(key,text) => host.composer.setDraft(key,text),
-      status:target => status(target,this.guard()),
+      status:target => checkCloudReady(env,target,this.binding,this.guard()),
       readSoul:async target => {
-        const guard = this.guard()
+        const g = this.generation, guard = this.guard()
+        await this.verify(g)
         const result = await backend.request(target,'/soul',{timeoutMs:12000},guard)
         guard(); check(result,target)
         return result
       },
       transcribe:async (blob,target,g) => {
         const guard = () => this.assert(g)
-        await cloudRoute(host,target,guard); guard()
-        const result = await backend.transcribe(blob,target,guard,this.backend,true)
-        guard(); check(result,target)
+        const authorize = async step => {
+          const route = await this.verify(g,true)
+          if (step === 'upload') {
+            await registration(host,target,route,guard)
+            await this.verify(g,true)
+          }
+        }
+        const result = await backend.transcribe(blob,target,guard,this.backend,authorize)
+        await this.verify(g); guard(); check(result,target)
         return result
       },
-      rpc:async (route,method,params,timeout) => {
-        const guard = this.guard(), target = this.target
+      rpc:async (_route,method,params,timeout) => {
+        const g = this.generation, guard = this.guard(), target = this.target
         guard()
         if (params.session_id !== target.runtimeId || params.profile !== target.owner.profile) deny()
         if (method === 'llm.oneshot') {
-          await cloudRoute(host,target,guard); guard()
-          await status(target,guard); guard()
           const contract = responseContract(params)
           const checkDeadline = () => {
             guard()
             if (this.state.phase !== 'correcting' || performance.now() >= this.deadline) throw new Error('correction_timeout')
           }
-          checkDeadline()
+          const {route} = await admission(env,target,this.binding,checkDeadline)
+          checkDeadline(); checkRoute(route,target.owner)
           const reply = await host.requestProfile(route,method,contract.params,timeout)
-          checkDeadline(); check(reply,target)
+          checkDeadline()
+          if (!reply || reply.error || reply.ok === false) throw new Error('invalid_correction')
+          check(reply,target)
+          await this.verify(g,true,checkDeadline); checkDeadline()
           return contract.parse(reply)
-        } else if (!['session.info','session.history'].includes(method)) deny()
+        }
+        if (!['session.info','session.history'].includes(method)) deny()
+        const route = await this.verify(g,true)
+        guard(); checkRoute(route,target.owner)
         const result = await host.requestProfile(route,method,params,timeout)
         guard(); check(result,target)
         if (method === 'session.info' && result.profile_name !== target.owner.profile) deny()
@@ -193,22 +322,34 @@ export class CloudController extends DictationController {
     return super.correct(raw,g)
   }
   guard() { const g = this.generation; return () => this.assert(g) }
+  async verify(g,routed = false,guard = () => this.assert(g)) {
+    guard()
+    const {host} = this.env, target = this.target, binding = this.binding
+    try {
+      if (routed) return (await discover(host,target,guard,binding)).route
+      await registry(host,target,guard,binding)
+    } catch (error) {
+      if (error?.message === 'owner_unavailable' && g === this.generation) this.cancel('owner_unavailable')
+      throw error
+    }
+  }
   prepare(config) {
     if (this.pending || this.disposed || ['preparing','ready','recording','transcribing','correcting'].includes(this.state.phase)) throw new Error('busy')
     const {host,epoch,revision,capture,ctx,surface} = this.env
     const target = capture(), generation = epoch?.(), gateway = host.getGateway?.(), version = revision()
-    const expected = JSON.stringify(config)
+    const binding = this.env.binding?.(), expected = JSON.stringify(config)
     // Capture before *any* await, including registry enumeration. Switching
     // away and back invalidates the gesture, not just the current response.
     const lease = () => {
       try {
-        return Boolean(config && gateway && Number.isSafeInteger(generation) && epoch() === generation &&
+        return Boolean(config && gateway && id(binding) && binding === this.env.binding() &&
+          host.state.gatewayProfile?.get() === target.owner.profile && Number.isSafeInteger(generation) && epoch() === generation &&
           gateway === host.getGateway() && host.state.gateway?.get() === 'open' && revision() === version &&
           sameTarget(target,capture()) && surface(target) && expected === JSON.stringify(selected(ctx.storage,target.owner)))
       } catch { return false }
     }
     if (!saved(target) || !lease()) deny()
-    this.lease = lease
+    this.binding = binding; this.lease = lease
     return super.prepare(config)
   }
   current(g) { return super.current(g) && Boolean(this.lease?.()) }
@@ -219,9 +360,11 @@ export class CloudController extends DictationController {
   }
   observeOwner() { if (this.target && !this.current(this.generation)) this.cancel('owner_unavailable') }
   cancel(reason) {
-    this.lease = null; this.before = null; this.context = {}; this.cfg = null; this.target = null
+    this.binding = null; this.lease = null; this.before = null; this.context = {}; this.cfg = null; this.target = null
+    // Subscribers must never see another owner's text, even in the first
+    // synchronous cancellation notification.
+    this.state = {...this.state,raw:'',corrected:'',warnings:[],applied:null}
     super.cancel(reason)
-    this.emit({raw:'',corrected:'',warnings:[]})
   }
   dispose() { super.dispose(); this.recorder.dispose() }
 }

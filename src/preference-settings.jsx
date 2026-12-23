@@ -79,9 +79,9 @@ export function PreferenceModes({ ctx, capture, selection, onSelectionChange, di
   return jsxs('section', { 'data-smart-dictation-mode-settings': '', style: { display: 'grid', gap: 12, minWidth: 0 }, children: [
     jsx('h4', { style: { margin: 0, fontSize: 13 }, children: t('workflowHeading') }),
     jsx(ModeSelect, { id: uid + '-profile', label: t('profileWorkflow', owner?.profile || t('unknownOwner')), value: selection, disabled: disabled || selectionDisabled || !allowed, onChange: onSelectionChange, inherit: true, t }),
-    jsx('p', { style: prose, children: t(source) }),
+    jsx('p', { style: prose, children: t(connection === 'local' ? source : 'cloudModeScope') }),
     jsx('p', { style: prose, children: t('profileWorkflowSaveHelp') }),
-    jsxs('details', { children: [
+    connection === 'local' && jsxs('details', { children: [
       jsx('summary', { style: { fontSize: 12, cursor: 'pointer' }, children: t('commonWorkflowHeading') }),
       jsxs('div', { style: { display: 'grid', gap: 8, paddingTop: 10, minWidth: 0 }, children: [
         jsx(ModeSelect, { id: uid + '-common', label: t('commonWorkflow'), value: draft, disabled: disabled || busy || !allowed || !first.common.editable, onChange: value => { dirty.current = true; setDraft(value); setSaved(false); setFailed(false) }, t }),
